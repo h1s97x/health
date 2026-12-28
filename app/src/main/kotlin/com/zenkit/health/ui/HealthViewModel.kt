@@ -1,0 +1,219 @@
+package com.zenkit.health.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.zenkit.health.AppContainer
+import com.zenkit.health.data.HealthStore
+import com.zenkit.health.data.StepRepository
+import com.zenkit.health.domain.HealthRules
+import com.zenkit.health.domain.SensorBaselineEvent
+import com.zenkit.health.domain.StepCounterTracker
+import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.hardware.StepSensor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * 健康计步状态机：连接硬件传感器、计步基线与 Room 仓库，并同步设置与一次性提示。
+ * 不依赖任何 Android UI 类型，可在 JVM 单测中用假的传感器 / 仓库 / 存储完整驱动。
+ */
+class HealthViewModel(
+    private val sensor: StepSensor,
+    private val repository: StepRepository,
+    private val store: HealthStore,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val zoneId: () -> ZoneId = ZoneId::systemDefault,
+) : ViewModel() {
+
+    private val tracker = StepCounterTracker(store.loadAnchor())
+    private var foreground = false
+    private var permissionGranted = false
+    private var permissionDenied = false
+    private var sensorStarted = false
+
+    private val _uiState = MutableStateFlow(
+        HealthUiState(
+            settings = store.loadSettings(),
+            todayEpochDay = currentEpochDay(),
+            sensorStatus = if (sensor.isAvailable) SensorStatus.PERMISSION_REQUIRED else SensorStatus.UNSUPPORTED,
+        ),
+    )
+    val uiState: StateFlow<HealthUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.days.collect { days ->
+                _uiState.update { state ->
+                    state.copy(days = days, todayEpochDay = currentEpochDay())
+                }
+            }
+        }
+    }
+
+    /** Activity 进入前台时调用；[hasPermission] 由宿主按系统版本与权限状态计算。 */
+    fun onAppForegrounded(hasPermission: Boolean) {
+        foreground = true
+        permissionGranted = hasPermission
+        refreshToday()
+        syncSensor()
+    }
+
+    /** Activity 进入后台时停止监听，避免无谓耗电；同日再次回到前台会按基线补齐。 */
+    fun onAppBackgrounded() {
+        foreground = false
+        stopSensor()
+    }
+
+    /** 权限请求结果回调。 */
+    fun onPermissionResult(granted: Boolean) {
+        permissionGranted = granted
+        if (granted) {
+            permissionDenied = false
+        } else {
+            permissionDenied = true
+        }
+        syncSensor()
+    }
+
+    /** 刷新“今天”的本地日期；跨零点后由界面定时调用，也用于从后台返回时校准。 */
+    fun refreshToday() {
+        val today = currentEpochDay()
+        _uiState.update { state ->
+            if (state.todayEpochDay == today) state else state.copy(todayEpochDay = today)
+        }
+    }
+
+    /** 传感器启动失败后由界面手动重试。 */
+    fun retrySensor() {
+        refreshToday()
+        syncSensor()
+    }
+
+    fun setTargetSteps(steps: Int): Boolean {
+        if (!HealthRules.isValidTarget(steps)) {
+            emitMessage(HealthMessage.GOAL_INVALID)
+            return false
+        }
+        updateSettings(_uiState.value.settings.copy(targetSteps = steps))
+        emitMessage(HealthMessage.GOAL_UPDATED)
+        return true
+    }
+
+    fun setBodyMetrics(heightCm: Int, weightKg: Int): Boolean {
+        if (!HealthRules.isValidHeight(heightCm) || !HealthRules.isValidWeight(weightKg)) {
+            emitMessage(HealthMessage.BODY_INVALID)
+            return false
+        }
+        updateSettings(_uiState.value.settings.copy(heightCm = heightCm, weightKg = weightKg))
+        emitMessage(HealthMessage.BODY_UPDATED)
+        return true
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        val current = _uiState.value.settings
+        if (current.themeMode != mode) {
+            updateSettings(current.copy(themeMode = mode))
+        }
+    }
+
+    fun dismissMessage(id: Long) {
+        _uiState.update { state ->
+            if (state.messageId == id) state.copy(message = null) else state
+        }
+    }
+
+    override fun onCleared() {
+        stopSensor()
+        super.onCleared()
+    }
+
+    private fun syncSensor() {
+        if (!sensor.isAvailable) {
+            stopSensor()
+            updateStatus(SensorStatus.UNSUPPORTED)
+            return
+        }
+        if (!permissionGranted) {
+            stopSensor()
+            updateStatus(if (permissionDenied) SensorStatus.PERMISSION_DENIED else SensorStatus.PERMISSION_REQUIRED)
+            return
+        }
+        if (!foreground) return
+        if (sensorStarted) {
+            updateStatus(SensorStatus.TRACKING)
+            return
+        }
+        val started = runCatching { sensor.start(::onRawValue) }.getOrDefault(false)
+        sensorStarted = started
+        updateStatus(if (started) SensorStatus.TRACKING else SensorStatus.START_FAILED)
+        if (!started) emitMessage(HealthMessage.SENSOR_START_FAILED)
+    }
+
+    private fun stopSensor() {
+        if (sensorStarted) {
+            runCatching { sensor.stop() }
+        }
+        sensorStarted = false
+    }
+
+    private fun onRawValue(rawValue: Float) {
+        val now = clock()
+        val today = epochDayOf(now)
+        val result = tracker.onRawValue(rawValue, today) ?: return
+        runCatching { store.saveAnchor(result.anchor) }
+        if (_uiState.value.todayEpochDay != today) {
+            _uiState.update { it.copy(todayEpochDay = today) }
+        }
+        if (result.deltaSteps > 0) {
+            viewModelScope.launch {
+                repository.addSteps(today, result.deltaSteps, now)
+            }
+        }
+        when (result.event) {
+            SensorBaselineEvent.REBOOT_RESET -> emitMessage(HealthMessage.REBOOT_RESET)
+            SensorBaselineEvent.DAY_CHANGED -> emitMessage(HealthMessage.DAY_CHANGED)
+            SensorBaselineEvent.FIRST_BASELINE, null -> Unit
+        }
+    }
+
+    private fun updateSettings(settings: com.zenkit.health.domain.HealthSettings) {
+        runCatching { store.saveSettings(settings) }
+        _uiState.update { it.copy(settings = settings) }
+    }
+
+    private fun updateStatus(status: SensorStatus) {
+        _uiState.update { state ->
+            if (state.sensorStatus == status) state else state.copy(sensorStatus = status)
+        }
+    }
+
+    private fun emitMessage(message: HealthMessage) {
+        _uiState.update { state ->
+            state.copy(message = message, messageId = state.messageId + 1)
+        }
+    }
+
+    private fun currentEpochDay(): Long = epochDayOf(clock())
+
+    private fun epochDayOf(millis: Long): Long =
+        Instant.ofEpochMilli(millis).atZone(zoneId()).toLocalDate().toEpochDay()
+
+    companion object {
+        fun factory(container: AppContainer) = viewModelFactory {
+            initializer {
+                HealthViewModel(
+                    sensor = container.stepSensor,
+                    repository = container.stepRepository,
+                    store = container.healthStore,
+                )
+            }
+        }
+    }
+}

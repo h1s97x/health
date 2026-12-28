@@ -1,0 +1,556 @@
+package com.zenkit.health.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zenkit.health.R
+import com.zenkit.health.ui.HealthHaptic
+import com.zenkit.health.ui.HealthMotion
+import com.zenkit.health.ui.SensorStatus
+import com.zenkit.health.ui.rememberHealthHaptics
+import com.zenkit.health.ui.rememberPressedScale
+import com.zenkit.health.ui.theme.HealthCardShape
+import com.zenkit.health.ui.theme.HealthDesign
+import com.zenkit.health.ui.theme.HealthPillShape
+import com.zenkit.health.ui.theme.HealthSmallShape
+
+/** 大圆角卡片，统一圆角、描边与阴影。 */
+@Composable
+fun HealthCard(
+    modifier: Modifier = Modifier,
+    contentPadding: Dp = 18.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = HealthDesign.palette
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = HealthCardShape,
+        color = palette.card,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, palette.cardBorder),
+        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+    ) {
+        Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = HealthDesign.palette.mutedText,
+        modifier = modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
+    )
+}
+
+/** 分段选择器：浅色内槽 + 主色选中块。 */
+@Composable
+fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHealthHaptics()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(HealthSmallShape)
+            .background(palette.innerTile)
+            .padding(3.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            val background by animateColorAsState(
+                targetValue = if (selected) colors.primary else Color.Transparent,
+                animationSpec = tween(180),
+                label = "segmentBackground",
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) colors.onPrimary else palette.mutedText,
+                animationSpec = tween(180),
+                label = "segmentContent",
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(HealthSmallShape)
+                    .background(background)
+                    .clickable(role = Role.Tab) {
+                        if (!selected) {
+                            haptics(HealthHaptic.TICK)
+                            onSelect(index)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 主操作药丸按钮，带按压缩放与触感反馈。 */
+@Composable
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: HealthGlyph? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressedScale(interaction, enabled = enabled, pressedScale = 0.96f)
+    val haptics = rememberHealthHaptics()
+    Button(
+        onClick = {
+            haptics(HealthHaptic.CLICK)
+            onClick()
+        },
+        modifier = modifier
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        enabled = enabled,
+        shape = HealthPillShape,
+        contentPadding = PaddingValues(horizontal = 22.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.primary,
+            contentColor = colors.onPrimary,
+            disabledContainerColor = colors.onSurface.copy(alpha = 0.12f),
+            disabledContentColor = colors.onSurface.copy(alpha = 0.36f),
+        ),
+        interactionSource = interaction,
+    ) {
+        if (icon != null) {
+            HealthIcon(glyph = icon, modifier = Modifier.size(18.dp), tint = LocalContentColor.current)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 目标快捷胶囊：单选语义（RadioButton），选中时主色填充并轻微回弹。 */
+@Composable
+fun GoalChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHealthHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberPressedScale(interaction, pressedScale = 0.93f)
+    val container by animateColorAsState(
+        targetValue = if (selected) colors.primary else palette.innerTile,
+        animationSpec = tween(HealthMotion.MEDIUM_MS),
+        label = "goalChipContainer",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) colors.onPrimary else colors.onSurface.copy(alpha = 0.82f),
+        animationSpec = tween(HealthMotion.MEDIUM_MS),
+        label = "goalChipContent",
+    )
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(HealthPillShape)
+            .background(container)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = colors.primary.copy(alpha = 0.2f)),
+                role = Role.RadioButton,
+                onClick = {
+                    haptics(HealthHaptic.TICK)
+                    onClick()
+                },
+            )
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = content,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 文字链动作：主色文字 + 右箭头。 */
+@Composable
+fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .clip(HealthPillShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.primary,
+        )
+        HealthIcon(glyph = HealthGlyph.CHEVRON_RIGHT, modifier = Modifier.size(14.dp), tint = colors.primary)
+    }
+}
+
+enum class NoticeTone { WARNING, INFO, SUCCESS }
+
+/** 降级 / 权限 / 启动失败提示条，可附带一个操作按钮。 */
+@Composable
+fun NoticeCard(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    tone: NoticeTone = NoticeTone.WARNING,
+    glyph: HealthGlyph = HealthGlyph.WARNING,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val palette = HealthDesign.palette
+    val containerColor = when (tone) {
+        NoticeTone.WARNING -> palette.warningContainer
+        NoticeTone.INFO -> palette.distanceContainer
+        NoticeTone.SUCCESS -> palette.successContainer
+    }
+    val contentColor = when (tone) {
+        NoticeTone.WARNING -> palette.warningContent
+        NoticeTone.INFO -> palette.distanceTint
+        NoticeTone.SUCCESS -> palette.successContent
+    }
+    val haptics = rememberHealthHaptics()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(HealthCardShape)
+            .background(containerColor)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(contentColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                HealthIcon(glyph = glyph, modifier = Modifier.size(18.dp), tint = contentColor)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor.copy(alpha = 0.86f),
+                )
+            }
+        }
+        if (actionText != null && onAction != null) {
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    haptics(HealthHaptic.CLICK)
+                    onAction()
+                },
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .height(38.dp),
+                shape = HealthPillShape,
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = contentColor,
+                    contentColor = palette.card,
+                ),
+            ) {
+                Text(
+                    text = actionText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 顶部传感器状态小胶囊：一眼看出计步是否在运行。 */
+@Composable
+fun SensorStatusPill(
+    status: SensorStatus,
+    modifier: Modifier = Modifier,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val labelRes: Int
+    val dot: Color
+    val container: Color
+    val content: Color
+    when (status) {
+        SensorStatus.TRACKING -> {
+            labelRes = R.string.sensor_pill_tracking
+            dot = colors.primary
+            container = palette.successContainer
+            content = palette.successContent
+        }
+        SensorStatus.UNSUPPORTED -> {
+            labelRes = R.string.sensor_pill_unsupported
+            dot = palette.warningContent
+            container = palette.warningContainer
+            content = palette.warningContent
+        }
+        SensorStatus.PERMISSION_REQUIRED, SensorStatus.PERMISSION_DENIED -> {
+            labelRes = R.string.sensor_pill_permission
+            dot = palette.warningContent
+            container = palette.warningContainer
+            content = palette.warningContent
+        }
+        SensorStatus.START_FAILED -> {
+            labelRes = R.string.sensor_pill_start_failed
+            dot = colors.error
+            container = palette.warningContainer
+            content = palette.warningContent
+        }
+    }
+    Row(
+        modifier = modifier
+            .clip(HealthPillShape)
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dot),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = content,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 首页估算小卡片：图标 + 标签 + 数值 + 单位。 */
+@Composable
+fun MetricTile(
+    glyph: HealthGlyph,
+    label: String,
+    value: String,
+    unit: String,
+    tint: Color,
+    container: Color,
+    modifier: Modifier = Modifier,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    HealthCard(modifier = modifier, contentPadding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(container),
+                contentAlignment = Alignment.Center,
+            ) {
+                HealthIcon(glyph = glyph, modifier = Modifier.size(19.dp), tint = tint)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.mutedText,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedText,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+    }
+}
+
+/** 细进度条，用于历史记录卡片的达标进度。 */
+@Composable
+fun MiniProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    track: Color = HealthDesign.palette.track,
+    height: Dp = 8.dp,
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "miniProgress",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(HealthPillShape)
+            .background(track),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animated)
+                .fillMaxHeight()
+                .clip(HealthPillShape)
+                .background(tint),
+        )
+    }
+}
+
+/** 设置 / 关于页的键值信息行。 */
+@Composable
+fun InfoRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = HealthDesign.palette
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.width(84.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.mutedText,
+        )
+        Text(
+            text = value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** 横向排列的分隔小圆点，用于装饰或空状态。 */
+@Composable
+fun DotSpacer(modifier: Modifier = Modifier) {
+    Spacer(modifier.width(6.dp))
+}

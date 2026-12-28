@@ -1,0 +1,457 @@
+package com.zenkit.health.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.zenkit.health.BuildConfig
+import com.zenkit.health.R
+import com.zenkit.health.domain.HealthMetrics
+import com.zenkit.health.domain.HealthRules
+import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.ui.HealthUiState
+import com.zenkit.health.ui.components.GoalChip
+import com.zenkit.health.ui.components.HealthCard
+import com.zenkit.health.ui.components.HealthGlyph
+import com.zenkit.health.ui.components.HealthIcon
+import com.zenkit.health.ui.components.InfoRow
+import com.zenkit.health.ui.components.PrimaryButton
+import com.zenkit.health.ui.components.SectionLabel
+import com.zenkit.health.ui.components.SegmentedControl
+import com.zenkit.health.ui.formatDistance
+import com.zenkit.health.ui.formatSteps
+import com.zenkit.health.ui.formatStride
+import com.zenkit.health.ui.theme.HealthDesign
+import com.zenkit.health.ui.theme.HealthSmallShape
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.theme_system
+    ThemeMode.LIGHT -> R.string.theme_light
+    ThemeMode.DARK -> R.string.theme_dark
+}
+
+/** 设置页：每日目标（预设 + 自定义）、身体数据（身高体重）、深浅色模式、计步说明与关于隐私。 */
+@Composable
+fun SettingsScreen(
+    state: HealthUiState,
+    onTargetSave: (Int) -> Unit,
+    onBodySave: (Int, Int) -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val settings = state.settings
+    val presets = HealthRules.TARGET_PRESETS
+    val focusManager = LocalFocusManager.current
+    val targetFocusRequester = remember { FocusRequester() }
+
+    var targetInput by rememberSaveable(settings.targetSteps) { mutableStateOf(settings.targetSteps.toString()) }
+    var heightInput by rememberSaveable(settings.heightCm) { mutableStateOf(settings.heightCm.toString()) }
+    var weightInput by rememberSaveable(settings.weightKg) { mutableStateOf(settings.weightKg.toString()) }
+
+    val parsedTarget = targetInput.trim().toIntOrNull()
+    val targetError = parsedTarget == null || !HealthRules.isValidTarget(parsedTarget)
+    val parsedHeight = heightInput.trim().toIntOrNull()
+    val heightError = parsedHeight == null || !HealthRules.isValidHeight(parsedHeight)
+    val parsedWeight = weightInput.trim().toIntOrNull()
+    val weightError = parsedWeight == null || !HealthRules.isValidWeight(parsedWeight)
+    val targetChanged = !targetError && parsedTarget != settings.targetSteps
+    val bodyChanged = !heightError && !weightError &&
+        (parsedHeight != settings.heightCm || parsedWeight != settings.weightKg)
+
+    val previewHeight = parsedHeight?.takeIf { !heightError } ?: settings.heightCm
+    val previewWeight = parsedWeight?.takeIf { !weightError } ?: settings.weightKg
+
+    val themeModes = ThemeMode.entries
+    val themeLabels = themeModes.map { stringResource(it.labelRes()) }
+
+    val saveTarget: () -> Unit = {
+        focusManager.clearFocus()
+        if (!targetError) onTargetSave(parsedTarget)
+    }
+    val saveBody: () -> Unit = {
+        focusManager.clearFocus()
+        if (!heightError && !weightError) {
+            onBodySave(parsedHeight, parsedWeight)
+        }
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = colors.onSurface,
+        unfocusedTextColor = colors.onSurface,
+        focusedContainerColor = palette.innerTile,
+        unfocusedContainerColor = palette.innerTile,
+        cursorColor = colors.primary,
+        focusedBorderColor = colors.primary,
+        unfocusedBorderColor = palette.cardBorder,
+        errorBorderColor = colors.error,
+        focusedLabelColor = colors.primary,
+        unfocusedLabelColor = palette.mutedText,
+        focusedSuffixColor = palette.mutedText,
+        unfocusedSuffixColor = palette.mutedText,
+        errorSupportingTextColor = colors.error,
+    )
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "header") {
+            Column(modifier = Modifier.padding(bottom = 4.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onBackground,
+                )
+            }
+        }
+
+        // ---------- 每日目标 ----------
+        item(key = "goal_label") {
+            SectionLabel(stringResource(R.string.settings_section_goal))
+        }
+        item(key = "goal") {
+            HealthCard {
+                Text(
+                    text = stringResource(R.string.settings_goal_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presets.forEach { preset ->
+                        GoalChip(
+                            label = formatSteps(preset),
+                            selected = settings.targetSteps == preset,
+                            onClick = {
+                                focusManager.clearFocus()
+                                onTargetSave(preset)
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentDescription = stringResource(R.string.home_goal_preset_desc, formatSteps(preset)),
+                        )
+                    }
+                    GoalChip(
+                        label = stringResource(R.string.home_goal_custom),
+                        selected = settings.targetSteps !in presets,
+                        onClick = {
+                            runCatching { targetFocusRequester.requestFocus() }
+                        },
+                        modifier = Modifier.weight(1f),
+                        contentDescription = stringResource(R.string.home_goal_custom_desc, formatSteps(settings.targetSteps)),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = targetInput,
+                    onValueChange = { raw -> targetInput = raw.filter { it.isDigit() }.take(6) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(targetFocusRequester),
+                    label = { Text(stringResource(R.string.settings_goal_custom_label)) },
+                    suffix = { Text(stringResource(R.string.ring_unit)) },
+                    isError = targetError,
+                    supportingText = {
+                        if (targetError) {
+                            Text(stringResource(R.string.settings_goal_error))
+                        }
+                    },
+                    singleLine = true,
+                    shape = HealthSmallShape,
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { saveTarget() }),
+                )
+                Spacer(Modifier.height(4.dp))
+                PrimaryButton(
+                    text = stringResource(R.string.settings_goal_save),
+                    onClick = saveTarget,
+                    enabled = targetChanged,
+                    icon = HealthGlyph.TARGET,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        // ---------- 身体数据 ----------
+        item(key = "body_label") {
+            SectionLabel(stringResource(R.string.settings_section_body))
+        }
+        item(key = "body") {
+            HealthCard {
+                Text(
+                    text = stringResource(R.string.settings_body_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedTextField(
+                        value = heightInput,
+                        onValueChange = { raw -> heightInput = raw.filter { it.isDigit() }.take(3) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(R.string.settings_height_label), maxLines = 1) },
+                        isError = heightError,
+                        supportingText = {
+                            if (heightError) {
+                                Text(stringResource(R.string.settings_height_error))
+                            }
+                        },
+                        singleLine = true,
+                        shape = HealthSmallShape,
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    )
+                    OutlinedTextField(
+                        value = weightInput,
+                        onValueChange = { raw -> weightInput = raw.filter { it.isDigit() }.take(3) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(R.string.settings_weight_label), maxLines = 1) },
+                        isError = weightError,
+                        supportingText = {
+                            if (weightError) {
+                                Text(stringResource(R.string.settings_weight_error))
+                            }
+                        },
+                        singleLine = true,
+                        shape = HealthSmallShape,
+                        colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { saveBody() }),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(HealthSmallShape)
+                        .background(palette.innerTile)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.settings_body_preview,
+                            formatStride(HealthMetrics.strideMeters(previewHeight)),
+                            formatDistance(HealthMetrics.distanceKm(10_000, previewHeight)),
+                            formatSteps(HealthMetrics.caloriesKcal(10_000, previewHeight, previewWeight)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.mutedText,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton(
+                    text = stringResource(R.string.settings_body_save),
+                    onClick = saveBody,
+                    enabled = bodyChanged,
+                    icon = HealthGlyph.ROUTE,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        // ---------- 外观 ----------
+        item(key = "appearance_label") {
+            SectionLabel(stringResource(R.string.settings_section_appearance))
+        }
+        item(key = "appearance") {
+            HealthCard {
+                Text(
+                    text = stringResource(R.string.settings_theme_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.settings_theme_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(12.dp))
+                SegmentedControl(
+                    options = themeLabels,
+                    selectedIndex = themeModes.indexOf(settings.themeMode),
+                    onSelect = { onThemeModeChange(themeModes[it]) },
+                )
+            }
+        }
+
+        // ---------- 计步说明 ----------
+        item(key = "guide_label") {
+            SectionLabel(stringResource(R.string.settings_section_guide))
+        }
+        item(key = "guide") {
+            HealthCard {
+                GuideItem(
+                    glyph = HealthGlyph.STEPS,
+                    title = stringResource(R.string.settings_guide_sensor_title),
+                    body = stringResource(R.string.settings_guide_sensor_body),
+                )
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                Spacer(Modifier.height(14.dp))
+                GuideItem(
+                    glyph = HealthGlyph.POWER,
+                    title = stringResource(R.string.settings_guide_reboot_title),
+                    body = stringResource(R.string.settings_guide_reboot_body),
+                )
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                Spacer(Modifier.height(14.dp))
+                GuideItem(
+                    glyph = HealthGlyph.FLAME,
+                    title = stringResource(R.string.settings_guide_estimate_title),
+                    body = stringResource(R.string.settings_guide_estimate_body),
+                )
+            }
+        }
+
+        // ---------- 关于与隐私 ----------
+        item(key = "about_label") {
+            SectionLabel(stringResource(R.string.settings_section_about))
+        }
+        item(key = "about") {
+            HealthCard(contentPadding = 8.dp) {
+                Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    InfoRow(
+                        label = stringResource(R.string.settings_about_name),
+                        value = stringResource(R.string.app_name),
+                    )
+                    HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                    InfoRow(
+                        label = stringResource(R.string.settings_about_version),
+                        value = BuildConfig.VERSION_NAME,
+                    )
+                    HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                    InfoRow(
+                        label = stringResource(R.string.settings_about_storage),
+                        value = stringResource(R.string.settings_about_storage_value),
+                    )
+                    HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                    InfoRow(
+                        label = stringResource(R.string.settings_about_permission),
+                        value = stringResource(R.string.settings_about_permission_value),
+                    )
+                    HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                    InfoRow(
+                        label = stringResource(R.string.settings_about_network),
+                        value = stringResource(R.string.settings_about_network_value),
+                    )
+                }
+            }
+        }
+        item(key = "privacy") {
+            HealthCard {
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(palette.successContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HealthIcon(glyph = HealthGlyph.SHIELD, modifier = Modifier.size(18.dp), tint = palette.successContent)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_privacy_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.successContent,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.settings_privacy_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideItem(
+    glyph: HealthGlyph,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(palette.successContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            HealthIcon(glyph = glyph, modifier = Modifier.size(18.dp), tint = palette.successContent)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedText,
+                textAlign = TextAlign.Start,
+            )
+        }
+    }
+}
