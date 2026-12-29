@@ -24,4 +24,26 @@ object HealthUnits {
     fun poundsFromKg(kg: Int): Int = (kg / KG_PER_POUND).roundToInt()
 
     fun kgFromPounds(pounds: Int): Int = (pounds * KG_PER_POUND).roundToInt()
+
+    /**
+     * 解析设置页的身高输入（当前单位制）。
+     * 输入与展示文本一致说明用户没改这一项，直接沿用已存储的公制值，避免英制四舍五入来回换算产生 1 cm 漂移
+     * （例如 200 cm 显示 79 in，再换算回 201 cm）。
+     */
+    fun heightCmFromInput(raw: String?, displayed: String, storedCm: Int, imperial: Boolean): Int? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed == displayed) return storedCm.takeIf { HealthRules.isValidHeight(it) }
+        val value = trimmed.toIntOrNull() ?: return null
+        val cm = if (imperial) cmFromInches(value) else value
+        return cm.takeIf { HealthRules.isValidHeight(it) }
+    }
+
+    /** 解析设置页的体重输入（当前单位制）；未改动时沿用已存储的公制值，规则同 [heightCmFromInput]。 */
+    fun weightKgFromInput(raw: String?, displayed: String, storedKg: Int, imperial: Boolean): Int? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed == displayed) return storedKg.takeIf { HealthRules.isValidWeight(it) }
+        val value = trimmed.toIntOrNull() ?: return null
+        val kg = if (imperial) kgFromPounds(value) else value
+        return kg.takeIf { HealthRules.isValidWeight(it) }
+    }
 }

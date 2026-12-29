@@ -108,27 +108,18 @@ fun SettingsScreen(
     val units = settings.unitSystem
     val imperial = units == UnitSystem.IMPERIAL
 
+    val displayedHeight = if (imperial) HealthUnits.inchesFromCm(settings.heightCm).toString() else settings.heightCm.toString()
+    val displayedWeight = if (imperial) HealthUnits.poundsFromKg(settings.weightKg).toString() else settings.weightKg.toString()
     var targetInput by rememberSaveable(settings.targetSteps) { mutableStateOf(settings.targetSteps.toString()) }
-    var heightInput by rememberSaveable(units, settings.heightCm) {
-        mutableStateOf(
-            if (imperial) HealthUnits.inchesFromCm(settings.heightCm).toString() else settings.heightCm.toString(),
-        )
-    }
-    var weightInput by rememberSaveable(units, settings.weightKg) {
-        mutableStateOf(
-            if (imperial) HealthUnits.poundsFromKg(settings.weightKg).toString() else settings.weightKg.toString(),
-        )
-    }
+    var heightInput by rememberSaveable(units, settings.heightCm) { mutableStateOf(displayedHeight) }
+    var weightInput by rememberSaveable(units, settings.weightKg) { mutableStateOf(displayedWeight) }
 
     val parsedTarget = targetInput.trim().toIntOrNull()
     val targetError = parsedTarget == null || !HealthRules.isValidTarget(parsedTarget)
-    val parsedHeightInput = heightInput.trim().toIntOrNull()
-    val validHeightCm = (if (imperial) parsedHeightInput?.let(HealthUnits::cmFromInches) else parsedHeightInput)
-        ?.takeIf { HealthRules.isValidHeight(it) }
+    // 未改动的输入沿用存储值，避免英制来回换算把 200 cm 悄悄改成 201 cm。
+    val validHeightCm = HealthUnits.heightCmFromInput(heightInput, displayedHeight, settings.heightCm, imperial)
     val heightError = validHeightCm == null
-    val parsedWeightInput = weightInput.trim().toIntOrNull()
-    val validWeightKg = (if (imperial) parsedWeightInput?.let(HealthUnits::kgFromPounds) else parsedWeightInput)
-        ?.takeIf { HealthRules.isValidWeight(it) }
+    val validWeightKg = HealthUnits.weightKgFromInput(weightInput, displayedWeight, settings.weightKg, imperial)
     val weightError = validWeightKg == null
     val targetChanged = !targetError && parsedTarget != settings.targetSteps
     val bodyChanged = validHeightCm != null && validWeightKg != null &&
