@@ -36,7 +36,7 @@
 - 仅做了只读探测：`adb devices` 显示 `emulator-5554 device`；`getprop ro.build.version.sdk` 为 36，型号 `sdk_gphone64_x86_64`；`pm list features` 无 `android.hardware.sensor.stepcounter`，预期进入「当前设备不支持硬件计步」降级演示模式。
 - 静态与 JVM 侧已验证：`aapt2 dump badging` 包名 `com.zenkit.health`、versionName `0.1.0`、应用名「健康计步」、图标指向 `mipmap-anydpi-v26/ic_launcher.xml`；`aapt2 dump permissions` 仅 `ACTIVITY_RECOGNITION` 与 AndroidX 自动生成的应用内动态接收器权限，无 `INTERNET`；当次 `testDebugUnitTest` 43 个单测全部通过。
 - ColorOS 风格视觉升级轮次：`testDebugUnitTest` 44 个单测全部通过（新增 `HealthUiState.loaded` 用例 1 个），`:app:assembleDebug` 构建成功；按本轮要求未启动模拟器 / AVD，未安装 APK、未截图、未做界面实测。
-- TODO 纯代码缺口补齐轮次：本轮新增源码与单测**尚未完成编译验证**——两次 `testDebugUnitTest + assembleDebug` 排队拿到构建槽后，均在编译阶段被其他任务的 `./gradlew --stop` 中断（共享 Gradle daemon 被外部停止），按用户「先保存代码」的收口要求未再重跑；下次构建需优先执行 `:app:testDebugUnitTest :app:assembleDebug` 并核对新增单测数量、`aapt2` 校验 `values-v31` 启动页属性；按要求未启动模拟器 / AVD，界面、备份文件选择器、启动页与减弱动画均未做上机实测。
+- TODO 纯代码缺口补齐轮次：`testDebugUnitTest` 63 个单测全部通过（新增 BMI、周对比、单位制、备份编解码 / 仓库 / ViewModel、减弱动画等 19 个用例），`:app:assembleDebug` 构建成功（APK 约 11.6 MB）；`aapt2` 校验包名 `com.zenkit.health`、versionName `0.0.1`、中文应用名、权限仅 `ACTIVITY_RECOGNITION`（无 `INTERNET`），`values-v31` 主题含 `windowSplashScreenBackground` / `AnimatedIcon` / `IconBackgroundColor` 三项系统启动页属性。首次构建暴露并修复：基线编解码误用设置的新版本号导致旧基线无法读取、备份测试误把 v1 设置当无效输入。按要求未启动模拟器 / AVD，界面、备份文件选择器、启动页与减弱动画均未做上机实测。
 
 ## 后续可做
 
