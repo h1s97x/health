@@ -93,9 +93,14 @@ object StepStatistics {
         )
     }
 
-    /** 历史列表：只保留有步数的日期，按日期倒序。 */
-    fun history(records: List<DailySteps>): List<DailySteps> =
-        records.filter { it.steps > 0 }.sortedByDescending { it.epochDay }
+    /**
+     * 历史列表：只保留有步数的日期，按日期倒序。
+     * 传入 [upToEpochDay] 时同时忽略未来日期，与统计页保持一致（备份导入可能带进未来日期）。
+     */
+    fun history(records: List<DailySteps>, upToEpochDay: Long? = null): List<DailySteps> =
+        records
+            .filter { it.steps > 0 && (upToEpochDay == null || it.epochDay <= upToEpochDay) }
+            .sortedByDescending { it.epochDay }
 
     fun weekdayZh(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {
         DayOfWeek.MONDAY -> "周一"

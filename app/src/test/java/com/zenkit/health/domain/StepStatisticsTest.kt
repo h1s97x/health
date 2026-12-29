@@ -139,6 +139,17 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `history drops future days when an upper bound is given`() {
+        val records = listOf(
+            DailySteps(today.toEpochDay(), 100),
+            DailySteps(today.minusDays(1).toEpochDay(), 200),
+            DailySteps(today.plusDays(1).toEpochDay(), 300),
+        )
+        assertEquals(listOf(100, 200), StepStatistics.history(records, upToEpochDay = today.toEpochDay()).map { it.steps })
+        assertEquals(listOf(300, 100, 200), StepStatistics.history(records).map { it.steps })
+    }
+
+    @Test
     fun `date labels use chinese weekday and relative day names`() {
         assertEquals("周一", StepStatistics.weekdayZh(today.dayOfWeek))
         assertEquals("12月28日 周一", StepStatistics.formatDate(today.toEpochDay()))
@@ -146,4 +157,88 @@ class StepStatisticsTest {
         assertEquals("昨天", StepStatistics.relativeDate(today.minusDays(1).toEpochDay(), today))
         assertEquals("12月26日 周六", StepStatistics.relativeDate(today.minusDays(2).toEpochDay(), today))
     }
+    @Test
+    fun `duplicate and negative records are handled defensively`() {
+        val dup = listOf(
+            DailySteps(today.toEpochDay(), 100),
+            DailySteps(today.toEpochDay(), 400),
+            DailySteps(today.minusDays(1).toEpochDay(), -50),
+        )
+        val summary = StepStatistics.summarize(dup, today, StatsRange.DAY)
+        assertEquals(400, summary.points.last().steps)
+        assertEquals(0, summary.points[5].steps)
+        assertEquals(400, summary.totalSteps)
+        assertEquals(400, summary.bestSteps)
+        assertEquals("12月28日 周一", summary.bestLabel)
+    }
+
+    @Test
+    fun `week comparison works on sunday and clamps non positive daily target`() {
+        val sunday = LocalDate.of(2026, 12, 27)
+        val records = listOf(
+            DailySteps(LocalDate.of(2026, 12, 21).toEpochDay(), 1_000),
+            DailySteps(LocalDate.of(2026, 12, 27).toEpochDay(), 2_000),
+            DailySteps(LocalDate.of(2026, 12, 20).toEpochDay(), 5_000),
+            DailySteps(LocalDate.of(2026, 12, 14).toEpochDay(), 1_000),
+        )
+        val comparison = StepStatistics.compareWeeks(records, sunday, dailyTargetSteps = 0)
+        assertEquals(3_000, comparison.currentWeekSteps)
+        assertEquals(6_000, comparison.previousWeekSteps)
+        assertEquals(-3_000, comparison.deltaSteps)
+        assertEquals(-50, comparison.deltaPercent)
+        assertEquals(7, comparison.weeklyGoalSteps)
+        assertEquals(42_857, comparison.goalPercent)
+        assertEquals(1f, comparison.goalProgress)
+
+        val negativeTarget = StepStatistics.compareWeeks(records, sunday, dailyTargetSteps = -100)
+        assertEquals(7, negativeTarget.weeklyGoalSteps)
+
+        val flat = StepStatistics.compareWeeks(
+            listOf(
+                DailySteps(LocalDate.of(2026, 12, 21).toEpochDay(), 500),
+                DailySteps(LocalDate.of(2026, 12, 20).toEpochDay(), 500),
+            ),
+            sunday,
+            dailyTargetSteps = 1_000,
+        )
+        assertEquals(500, flat.currentWeekSteps)
+        assertEquals(500, flat.previousWeekSteps)
+        assertEquals(0, flat.deltaSteps)
+        assertEquals(0, flat.deltaPercent)
+    }
+
+    @Test
+    fun `summaries clamp extreme totals instead of overflowing`() {
+        val huge = listOf(
+            DailySteps(today.toEpochDay(), Int.MAX_VALUE),
+            DailySteps(today.minusDays(1).toEpochDay(), Int.MAX_VALUE),
+        )
+        val summary = StepStatistics.summarize(huge, today, StatsRange.DAY)
+        assertEquals(Int.MAX_VALUE, summary.totalSteps)
+        assertEquals(Int.MAX_VALUE, summary.bestSteps)
+        assertEquals(Int.MAX_VALUE / 7, summary.averageSteps)
+
+        val comparison = StepStatistics.compareWeeks(huge, today, dailyTargetSteps = 8_000)
+        assertEquals(Int.MAX_VALUE, comparison.currentWeekSteps)
+        assertEquals(Int.MAX_VALUE, comparison.previousWeekSteps)
+        assertEquals(0, comparison.deltaSteps)
+        assertEquals(0, comparison.deltaPercent)
+        assertEquals(1f, comparison.goalProgress)
+
+        val hugeMonth = StepStatistics.summarize(huge, today, StatsRange.MONTH)
+        assertEquals(Int.MAX_VALUE, hugeMonth.totalSteps)
+    }
+
+    @Test
+    fun `weekday and month day labels cover every enum value`() {
+        assertEquals(
+            listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
+            java.time.DayOfWeek.entries.map { StepStatistics.weekdayZh(it) },
+        )
+        assertEquals("1月1日", StepStatistics.formatMonthDay(LocalDate.of(2027, 1, 1)))
+        val future = today.plusDays(3)
+        assertEquals("12月31日 周四", StepStatistics.relativeDate(future.toEpochDay(), today))
+        assertEquals("11月23日–11月29日", StepStatistics.summarize(records, today, StatsRange.WEEK).points.first().fullLabel)
+    }
+
 }

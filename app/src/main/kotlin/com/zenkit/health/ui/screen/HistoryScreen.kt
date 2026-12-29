@@ -54,7 +54,9 @@ fun HistoryScreen(state: HealthUiState) {
     val palette = HealthDesign.palette
     val colors = MaterialTheme.colorScheme
     val today = remember(state.todayEpochDay) { LocalDate.ofEpochDay(state.todayEpochDay) }
-    val records = remember(state.days) { StepStatistics.history(state.days) }
+    val records = remember(state.days, state.todayEpochDay) {
+        StepStatistics.history(state.days, upToEpochDay = state.todayEpochDay)
+    }
     val totalSteps = remember(records) {
         records.fold(0L) { acc, day -> acc + day.steps }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
