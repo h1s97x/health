@@ -1,6 +1,5 @@
 package com.zenkit.health.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.health.R
+import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.formatSteps
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
@@ -61,12 +61,12 @@ fun StepRing(
     val colors = MaterialTheme.colorScheme
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 820, easing = HealthMotion.EmphasizedEasing),
         label = "stepRingProgress",
     )
     val animatedSteps by animateIntAsState(
         targetValue = steps.coerceAtLeast(0),
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 620, easing = HealthMotion.StandardEasing),
         label = "stepRingSteps",
     )
     val pulseTransition = rememberInfiniteTransition(label = "stepRingPulse")
@@ -74,7 +74,7 @@ fun StepRing(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1500, easing = HealthMotion.StandardEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "stepRingPulseValue",

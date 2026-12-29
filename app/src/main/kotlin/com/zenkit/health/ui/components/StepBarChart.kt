@@ -1,6 +1,5 @@
 package com.zenkit.health.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.health.domain.StatsPoint
+import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.formatCompactSteps
 import com.zenkit.health.ui.theme.HealthDesign
 
@@ -72,9 +72,9 @@ fun StepBarChart(
                     val fraction by animateFloatAsState(
                         targetValue = target,
                         animationSpec = tween(
-                            durationMillis = 650,
-                            delayMillis = index * 45,
-                            easing = FastOutSlowInEasing,
+                            durationMillis = 560,
+                            delayMillis = index * HealthMotion.STAGGER_STEP_MS,
+                            easing = HealthMotion.EmphasizedEasing,
                         ),
                         label = "barFraction",
                     )
@@ -118,7 +118,7 @@ fun StepBarChart(
                                     )
                                 } else {
                                     drawRoundRect(
-                                        color = colors.primary.copy(alpha = 0.34f),
+                                        color = colors.primary.copy(alpha = 0.30f),
                                         topLeft = Offset(0f, top),
                                         size = Size(size.width, barHeight),
                                         cornerRadius = corner,
