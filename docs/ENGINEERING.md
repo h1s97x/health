@@ -22,7 +22,7 @@
 
 ## 本地基线（2026-12-30）
 
-- `:app:testDebugUnitTest`：13 个测试类、86 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
+- `:app:testDebugUnitTest`：13 个测试类、92 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
 - `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`。
 - `:app:ktlintCheck`：主源码、单测源码与 Kotlin 脚本均通过，0 项告警。
 - 本地命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck`（未运行 `gradlew --stop`）。
@@ -38,16 +38,17 @@
   ```
 
   报告位置：`app/build/reports/kover/htmlDebug/index.html`、`app/build/reports/kover/reportDebug.xml`。报告任务会自动触发该构建变体的单元测试。
-- 基线（2026-12-30，`:app` debug 变体，86 项 JVM 单元测试）：
+- 基线（2026-12-30，`:app` debug 变体，92 项 JVM 单元测试）：
 
   | 指标 | 已覆盖 / 总数 | 覆盖率 |
   | --- | --- | --- |
-  | 行（LINE） | 503 / 3239 | 15.53% |
-  | 指令（INSTRUCTION） | 3758 / 30228 | 12.43% |
-  | 分支（BRANCH） | 317 / 1099 | 28.84% |
-  | 方法（METHOD） | 114 / 392 | 29.08% |
-  | 类（CLASS） | 36 / 80 | 45.00% |
+  | 行（LINE） | 514 / 3239 | 15.87% |
+  | 指令（INSTRUCTION） | 3861 / 30228 | 12.77% |
+  | 分支（BRANCH） | 318 / 1099 | 28.94% |
+  | 方法（METHOD） | 124 / 392 | 31.63% |
+  | 类（CLASS） | 37 / 80 | 46.25% |
 
+- 本轮补充：`HealthMotion` 动效令牌（时长常量、缓动曲线、tween / spring 工厂）与 `HealthViewModel`（非法读数忽略、`onCleared` 释放传感器）共 6 项纯 JVM 单测，未改动生产代码。
 - 说明：当前只统计本地 JVM 单元测试（不含 `androidTest` / 真机插桩测试），统计范围包含 Compose UI、生成的 `BuildConfig` 等；本基线用于后续趋势对比，暂未配置 `koverVerify` 门禁阈值。
 
 ## 静态检查（ktlint）

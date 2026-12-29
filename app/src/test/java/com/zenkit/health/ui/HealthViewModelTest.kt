@@ -570,4 +570,41 @@ class HealthViewModelTest {
 
         assertTrue(viewModel.uiState.value.loaded)
     }
+
+    @Test
+    fun `non finite and negative raw values are ignored without updating anchor or steps`() {
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+
+        sensor.emit(Float.NaN)
+        sensor.emit(-12f)
+        sensor.emit(Float.POSITIVE_INFINITY)
+
+        assertNull(store.anchor)
+        assertEquals(0, store.anchorWrites)
+        assertTrue(repository.addCalls.isEmpty())
+        assertEquals(0, viewModel.uiState.value.todaySteps)
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `onCleared stops a running sensor exactly once`() {
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+        assertNotNull(sensor.callback)
+        assertEquals(0, sensor.stopCount)
+
+        invokeOnCleared(viewModel)
+        assertEquals(1, sensor.stopCount)
+        assertNull(sensor.callback)
+
+        invokeOnCleared(viewModel)
+        assertEquals(1, sensor.stopCount)
+    }
+
+    private fun invokeOnCleared(viewModel: HealthViewModel) {
+        val method = HealthViewModel::class.java.getDeclaredMethod("onCleared")
+        method.isAccessible = true
+        method.invoke(viewModel)
+    }
 }
