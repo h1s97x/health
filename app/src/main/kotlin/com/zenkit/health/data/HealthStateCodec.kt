@@ -14,6 +14,9 @@ object HealthStateCodec {
     private const val VERSION = "2"
     private const val SETTINGS_PARTS_V1 = 5
     private const val SETTINGS_PARTS = 6
+
+    /** 计步基线格式未变，继续保持 v1，已保存的基线升级后仍可读取、不会触发重置。 */
+    private const val ANCHOR_VERSION = "1"
     private const val ANCHOR_PARTS = 3
 
     fun encodeSettings(settings: HealthSettings): String = listOf(
@@ -64,7 +67,7 @@ object HealthStateCodec {
     }
 
     fun encodeAnchor(anchor: SensorAnchor): String = listOf(
-        VERSION,
+        ANCHOR_VERSION,
         anchor.epochDay.toString(),
         anchor.lastRawSteps.toString(),
     ).joinToString("|")
@@ -72,7 +75,7 @@ object HealthStateCodec {
     fun decodeAnchor(raw: String?): SensorAnchor? {
         if (raw.isNullOrBlank()) return null
         val parts = raw.split("|")
-        if (parts.size != ANCHOR_PARTS || parts[0] != VERSION) return null
+        if (parts.size != ANCHOR_PARTS || parts[0] != ANCHOR_VERSION) return null
         val epochDay = parts[1].toLongOrNull() ?: return null
         val lastRaw = parts[2].toLongOrNull() ?: return null
         if (lastRaw < 0L) return null

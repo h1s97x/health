@@ -55,6 +55,15 @@ class HealthBackupCodecTest {
     }
 
     @Test
+    fun `legacy v1 settings inside a backup decode as metric`() {
+        val raw = "ZENKIT-HEALTH-BACKUP\nVERSION=1\nSETTINGS=1|6000|175|70|DARK\nDAY=10,100,1"
+        val decoded = HealthBackupCodec.decode(raw)
+        assertNotNull(decoded)
+        assertEquals(HealthSettings(targetSteps = 6_000, heightCm = 175, weightKg = 70, themeMode = ThemeMode.DARK, unitSystem = UnitSystem.METRIC), decoded.settings)
+        assertEquals(listOf(DailySteps(epochDay = 10L, steps = 100, updatedAt = 1L)), decoded.days)
+    }
+
+    @Test
     fun `duplicate day lines keep the last value`() {
         val raw = """
             ZENKIT-HEALTH-BACKUP
@@ -81,7 +90,6 @@ class HealthBackupCodecTest {
             "ZENKIT-HEALTH-BACKUP\nVERSION=2\nSETTINGS=2|6000|175|70|SYSTEM|METRIC",
             "ZENKIT-HEALTH-BACKUP\nVERSION=1\nDAY=10,100,1\nSETTINGS=2|6000|175|70|SYSTEM|METRIC",
             "ZENKIT-HEALTH-BACKUP\nVERSION=1\nSETTINGS=2|6000|175|70|SYSTEM|BAD",
-            "ZENKIT-HEALTH-BACKUP\nVERSION=1\nSETTINGS=1|6000|175|70|SYSTEM",
             "$header\nDAY=10,100",
             "$header\nDAY=10,100,1,2",
             "$header\nDAY=abc,100,1",
