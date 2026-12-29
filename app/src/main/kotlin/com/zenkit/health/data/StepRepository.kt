@@ -45,8 +45,7 @@ class RoomStepRepository(
 
     override suspend fun replaceAll(days: List<DailySteps>) {
         writeLock.withLock {
-            dao.clear()
-            dao.upsertAll(days.map { it.toEntity() })
+            dao.replaceAll(days.map { it.toEntity() })
         }
     }
 }

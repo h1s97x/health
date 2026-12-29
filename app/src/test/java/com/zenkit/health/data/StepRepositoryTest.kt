@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class StepRepositoryTest {
-    private class FakeStepDao : StepDao {
+    private class FakeStepDao : StepDao() {
         private val state = MutableStateFlow<Map<Long, StepDayEntity>>(emptyMap())
 
         override fun observeAll(): Flow<List<StepDayEntity>> =
