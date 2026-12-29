@@ -8,7 +8,7 @@ composeMaterial3 = "1.4.0"
 lifecycle = "2.10.0"
 room = "2.8.5"
 coroutinesTest = "1.11.0"
-zenkitCommon = "0.1.0"
+zenkitCommon = "v0.1.0"
 compileSdk = "36"
 targetSdk = "36"
 minSdk = "26"
@@ -27,7 +27,7 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutinesTest" }
-zenkit-common = { module = "com.zenkit:common", version.ref = "zenkitCommon" }
+zenkit-common = { module = "com.github.h1s97x:common", version.ref = "zenkitCommon" }
 
 [bundles]
 compose = [
