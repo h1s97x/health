@@ -10,8 +10,8 @@
 - [x] 接入 ZenKit 应用图标 v2.1 `health` 正式图标（自适应图标 + 各密度兜底图 + 深色启动窗口主题）
 - [x] 单元测试（44 个）与 debug 构建验证，`aapt2` 校验包名、中文应用名、正式图标与权限（无 INTERNET）
 - [x] 补齐纯代码功能缺口：体重 BMI 参考、每周对比上周与周目标进度、公制 / 英制单位切换、本地备份导出 / 导入（系统文件选择器，离线）、减弱动画无障碍适配、Android 12+ 系统启动页
-- [ ] 模拟器无计步传感器降级界面实测（见下方「模拟器核验记录」）
-- [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测
+- [ ] 模拟器无计步传感器降级界面实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 2 节）
+- [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 1 节）
 
 ## 已知限制与降级项
 
@@ -36,7 +36,12 @@
 - 仅做了只读探测：`adb devices` 显示 `emulator-5554 device`；`getprop ro.build.version.sdk` 为 36，型号 `sdk_gphone64_x86_64`；`pm list features` 无 `android.hardware.sensor.stepcounter`，预期进入「当前设备不支持硬件计步」降级演示模式。
 - 静态与 JVM 侧已验证：`aapt2 dump badging` 包名 `com.zenkit.health`、versionName `0.1.0`、应用名「健康计步」、图标指向 `mipmap-anydpi-v26/ic_launcher.xml`；`aapt2 dump permissions` 仅 `ACTIVITY_RECOGNITION` 与 AndroidX 自动生成的应用内动态接收器权限，无 `INTERNET`；当次 `testDebugUnitTest` 43 个单测全部通过。
 - ColorOS 风格视觉升级轮次：`testDebugUnitTest` 44 个单测全部通过（新增 `HealthUiState.loaded` 用例 1 个），`:app:assembleDebug` 构建成功；按本轮要求未启动模拟器 / AVD，未安装 APK、未截图、未做界面实测。
+- 夜间健壮性与测试覆盖轮次：`testDebugUnitTest` 84 个单测全部通过（新增 21 个，覆盖格式换算、UI 状态映射、计步边界、备份 / 状态编解码、偏好持久化、统计边界与 ViewModel 导入失败回滚），`:app:assembleDebug` 构建成功（APK 11,616,157 字节）；新增测试揭示并修复 4 处健壮性问题：备份写库失败时不再提前改设置（且首次加载完成前禁用导出 / 导入按钮）、备份解码容忍 UTF-8 BOM 并拒绝负日期与多列行、历史页过滤未来日期。文档 `docs/manual-verification.md` 整理全部上机验收步骤。按要求未启动模拟器 / AVD、未运行 `gradlew --stop`。
 - TODO 纯代码缺口补齐轮次：`testDebugUnitTest` 63 个单测全部通过（新增 BMI、周对比、单位制、备份编解码 / 仓库 / ViewModel、减弱动画等 19 个用例），`:app:assembleDebug` 构建成功（APK 约 11.6 MB）；`aapt2` 校验包名 `com.zenkit.health`、versionName `0.0.1`、中文应用名、权限仅 `ACTIVITY_RECOGNITION`（无 `INTERNET`），`values-v31` 主题含 `windowSplashScreenBackground` / `AnimatedIcon` / `IconBackgroundColor` 三项系统启动页属性。首次构建暴露并修复：基线编解码误用设置的新版本号导致旧基线无法读取、备份测试误把 v1 设置当无效输入。按要求未启动模拟器 / AVD，界面、备份文件选择器、启动页与减弱动画均未做上机实测。
+
+## 上机验收
+
+需要真机 / 模拟器确认的验收项已整理为逐条勾选清单：[docs/manual-verification.md](docs/manual-verification.md)（真机计步与权限、无传感器降级、浅深色视觉、减弱动画与大字号无障碍、启动页、备份与文件选择器、配置变化与进程重建、记录模板）。
 
 ## 后续可做
 
