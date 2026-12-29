@@ -14,6 +14,13 @@ The format is based on Keep a Changelog.
 - Motion toolkit (`HealthMotion`): shared duration, easing and spring tokens; press-bounce spring feedback on goal chips, buttons, segmented control, notice actions and nav items; light haptics on selection / confirmation; 28ms staggered list entrance; animated tab switching and stats range transitions; shimmer skeleton placeholders on first load, driven by the new `HealthUiState.loaded` flag set on the repository's first emission (covered by one new ViewModel unit test); ring and bar-chart easing aligned to the same tokens.
 - Redesigned Today, Stats, History and Settings screens, floating capsule navigation and pill snackbar: restyled cards, goal chips, notice cards, sensor status pill (breathing dot while tracking), metric tiles, info rows and empty states; all interactions, validation rules, copy and data paths are unchanged.
 
+## [0.0.1] - 2026-12-29
+
+### 变更
+
+- 套件统一发布：版本号统一为 `0.0.1`（`VERSION_NAME=0.0.1`，`VERSION_CODE=1`），与 ZenKit 其余 App 对齐。
+- 包名 / `applicationId` 未改动，功能与代码逻辑无变更。
+
 ## [0.1.0] - 2026-12-29
 
 ### Added
