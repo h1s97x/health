@@ -26,6 +26,8 @@ The format is based on Keep a Changelog.
 - Weekly goal calculation clamps extreme daily targets before multiplying by 7 so the goal and progress never overflow to a negative value.
 - A persisted sensor anchor with a negative epoch day is now treated as corrupt and rejected, rebuilding the baseline from the next reading.
 - Additional unit tests for imperial input parsing, weekly goal overflow clamping and negative anchor epoch days (85 tests in total).
+- Backup import rejects day rows whose epoch day is outside the range `LocalDate` can represent (previously such a file was accepted and later crashed the History and Stats screens when formatting dates), and `StepStatistics.summarize` / `compareWeeks` / `history` defensively ignore out-of-range epoch days (86 tests in total).
+- `StepDao.replaceAll` runs the clear and bulk insert inside a single `@Transaction`, so a failed import write can no longer leave the daily-steps table empty.
 
 ### Changed
 
