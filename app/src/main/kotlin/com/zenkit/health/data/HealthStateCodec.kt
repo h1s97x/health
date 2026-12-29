@@ -78,7 +78,7 @@ object HealthStateCodec {
         if (parts.size != ANCHOR_PARTS || parts[0] != ANCHOR_VERSION) return null
         val epochDay = parts[1].toLongOrNull() ?: return null
         val lastRaw = parts[2].toLongOrNull() ?: return null
-        if (lastRaw < 0L) return null
+        if (epochDay < 0L || lastRaw < 0L) return null
         return SensorAnchor(lastRawSteps = lastRaw, epochDay = epochDay)
     }
 }

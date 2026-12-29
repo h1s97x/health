@@ -87,6 +87,7 @@ class HealthStateCodecTest {
             "2|20000|1234",
             "1|abc|1234",
             "1|20000|-1",
+            "1|-1|1234",
             "1|20000|abc",
             "broken",
         )
