@@ -59,8 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.health.R
 import com.zenkit.health.ui.HealthHaptic
-import com.zenkit.health.ui.LocalReduceMotion
 import com.zenkit.health.ui.HealthMotion
+import com.zenkit.health.ui.LocalReduceMotion
 import com.zenkit.health.ui.SensorStatus
 import com.zenkit.health.ui.pressBounce
 import com.zenkit.health.ui.rememberHealthHaptics

@@ -157,6 +157,7 @@ class StepStatisticsTest {
         assertEquals("昨天", StepStatistics.relativeDate(today.minusDays(1).toEpochDay(), today))
         assertEquals("12月26日 周六", StepStatistics.relativeDate(today.minusDays(2).toEpochDay(), today))
     }
+
     @Test
     fun `duplicate and negative records are handled defensively`() {
         val dup = listOf(
@@ -266,5 +267,4 @@ class StepStatisticsTest {
         assertEquals("12月31日 周四", StepStatistics.relativeDate(future.toEpochDay(), today))
         assertEquals("11月23日–11月29日", StepStatistics.summarize(records, today, StatsRange.WEEK).points.first().fullLabel)
     }
-
 }

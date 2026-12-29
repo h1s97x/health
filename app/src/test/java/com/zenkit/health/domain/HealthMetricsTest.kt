@@ -70,6 +70,7 @@ class HealthMetricsTest {
         assertFalse(HealthSettings(targetSteps = 10).isValid)
         assertEquals(listOf(6000, 8000, 10000), HealthRules.TARGET_PRESETS)
     }
+
     @Test
     fun `estimate clamps invalid inputs and reports exact goal`() {
         val negative = HealthMetrics.estimate(steps = -100, targetSteps = -5, heightCm = 170, weightKg = 65)
@@ -104,5 +105,4 @@ class HealthMetricsTest {
         assertEquals(0, HealthMetrics.caloriesKcal(-10, 170, 65))
         assertEquals(HealthMetrics.caloriesKcal(10_000, 170, 30), HealthMetrics.caloriesKcal(10_000, 170, 10))
     }
-
 }

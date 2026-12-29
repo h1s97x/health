@@ -56,8 +56,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenkit.health.R
 import com.zenkit.health.domain.ThemeMode
-import com.zenkit.health.ui.components.HealthIcon
 import com.zenkit.health.ui.components.HealthGlyph
+import com.zenkit.health.ui.components.HealthIcon
 import com.zenkit.health.ui.screen.HistoryScreen
 import com.zenkit.health.ui.screen.HomeScreen
 import com.zenkit.health.ui.screen.SettingsScreen

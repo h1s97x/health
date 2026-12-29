@@ -42,7 +42,6 @@ import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.SensorStatus
 import com.zenkit.health.ui.ShimmerBox
-import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.components.GoalChip
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
@@ -55,6 +54,7 @@ import com.zenkit.health.ui.components.StepRing
 import com.zenkit.health.ui.components.TextAction
 import com.zenkit.health.ui.formatDistance
 import com.zenkit.health.ui.formatSteps
+import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
 

@@ -55,6 +55,7 @@ class InMemoryKeyValueStore : KeyValueStore {
     override fun putString(key: String, value: String) {
         values[key] = value
     }
+
     @Test
     fun `imperial settings persist with the v2 record format`() {
         val keyValues = InMemoryKeyValueStore()
@@ -66,5 +67,4 @@ class InMemoryKeyValueStore : KeyValueStore {
         assertEquals(imperial, PreferencesHealthStore(keyValues).loadSettings())
         assertEquals("2|10000|182|74|LIGHT|IMPERIAL", keyValues.getString(PreferencesHealthStore.KEY_SETTINGS))
     }
-
 }

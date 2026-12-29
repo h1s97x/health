@@ -48,7 +48,6 @@ import com.zenkit.health.domain.WeekComparison
 import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.ShimmerBox
-import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.components.EmptyState
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
@@ -57,6 +56,7 @@ import com.zenkit.health.ui.components.MiniProgressBar
 import com.zenkit.health.ui.components.SegmentedControl
 import com.zenkit.health.ui.components.StepBarChart
 import com.zenkit.health.ui.formatSteps
+import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
 import java.time.LocalDate

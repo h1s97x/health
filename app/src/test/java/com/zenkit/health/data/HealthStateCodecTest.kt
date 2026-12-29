@@ -95,6 +95,7 @@ class HealthStateCodecTest {
             assertNull(HealthStateCodec.decodeAnchor(raw), "raw=$raw")
         }
     }
+
     @Test
     fun `settings range boundaries and anchor long limits decode exactly`() {
         assertEquals(
@@ -118,5 +119,4 @@ class HealthStateCodecTest {
         assertNull(HealthStateCodec.decodeAnchor("1|20000|9223372036854775808"))
         assertNull(HealthStateCodec.decodeAnchor("1|20000|1.5"))
     }
-
 }

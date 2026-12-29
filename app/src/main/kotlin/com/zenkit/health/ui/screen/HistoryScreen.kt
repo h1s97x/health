@@ -35,7 +35,6 @@ import com.zenkit.health.domain.StepStatistics
 import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.ShimmerBox
-import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.components.EmptyState
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
@@ -43,6 +42,7 @@ import com.zenkit.health.ui.components.HealthIcon
 import com.zenkit.health.ui.components.MiniProgressBar
 import com.zenkit.health.ui.formatDistance
 import com.zenkit.health.ui.formatSteps
+import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
 import com.zenkit.health.ui.theme.HealthRowShape

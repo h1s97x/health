@@ -116,6 +116,7 @@ class StepCounterTrackerTest {
         assertEquals(Int.MAX_VALUE, huge.deltaSteps)
         assertEquals(3_000_000_000L, huge.anchor.lastRawSteps)
     }
+
     @Test
     fun `fractional readings truncate and reboot to zero still reports reboot`() {
         val tracker = StepCounterTracker()
@@ -176,5 +177,4 @@ class StepCounterTrackerTest {
         assertNull(later.event)
         assertEquals(3_000_000_256L, tracker.anchor?.lastRawSteps)
     }
-
 }
