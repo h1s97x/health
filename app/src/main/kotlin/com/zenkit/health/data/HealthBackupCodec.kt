@@ -30,7 +30,9 @@ object HealthBackupCodec {
 
     fun decode(raw: String?): HealthBackup? {
         if (raw.isNullOrBlank()) return null
-        val lines = raw.split("\r\n", "\n", "\r").map { it.trim() }.filter { it.isNotEmpty() }
+        // 容忍部分编辑器写入的 UTF-8 BOM，避免合法备份因首行开头多一个不可见字符被拒绝。
+        val normalized = raw.removePrefix("\uFEFF")
+        val lines = normalized.split("\r\n", "\n", "\r").map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size < 3) return null
         if (lines[0] != HEADER) return null
         if (lines[1] != VERSION_LINE) return null
@@ -42,7 +44,7 @@ object HealthBackupCodec {
             if (!line.startsWith(KEY_DAY)) return null
             val parts = line.removePrefix(KEY_DAY).split(",")
             if (parts.size != 3) return null
-            val epochDay = parts[0].toLongOrNull() ?: return null
+            val epochDay = parts[0].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             val steps = parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
             val updatedAt = parts[2].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             days[epochDay] = DailySteps(epochDay = epochDay, steps = steps, updatedAt = updatedAt)

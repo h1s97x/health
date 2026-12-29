@@ -99,9 +99,22 @@ class HealthBackupCodecTest {
             "$header\nOTHER=10,100,1",
             "$header\nDAY=10,100,1\nBROKEN",
             "$header\nSETTINGS=2|6000|175|70|SYSTEM|METRIC",
+            "$header\nDAY=-1,100,1",
+            "$header\nDAY=10, 100,1",
+            "$header\nDAY=10,99999999999,1",
+            "$header\nDAY=10,100,1\nDAY=10,2,3,4",
         )
         invalid.forEach { raw ->
             assertNull(HealthBackupCodec.decode(raw), "raw=$raw")
         }
     }
+    @Test
+    fun `backup tolerates bom surrounding whitespace and zero step days`() {
+        val raw = "\uFEFF  ZENKIT-HEALTH-BACKUP \r\n VERSION=1\r\n SETTINGS=2|6000|175|70|SYSTEM|METRIC \r\n  DAY=10,0,5  \r\n\r\n"
+        val decoded = HealthBackupCodec.decode(raw)
+        assertNotNull(decoded)
+        assertEquals(HealthSettings(targetSteps = 6_000, heightCm = 175, weightKg = 70), decoded.settings)
+        assertEquals(listOf(DailySteps(epochDay = 10L, steps = 0, updatedAt = 5L)), decoded.days)
+    }
+
 }
