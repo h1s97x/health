@@ -6,6 +6,14 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- Code-only interface refresh following the ZenKit v2 (ColorOS-style) visual standard, with no change to feature scope:
+  - Semantic palettes for light / dark: neutral gray background `#E3E4E6` with pure white cards and dark `#1E1E20` with `#2A2A2D` cards, layered surface tints, hairline borders instead of shadows, plus accent / warning / danger / placeholder tokens; cold-start window background aligned through `values/colors.xml` and `values-night/colors.xml` (the separate night theme override in `values-night/themes.xml` is no longer needed).
+  - Shape and type scale: pill, 24dp card, 28dp large, 20dp row, 16dp small and 10dp tile radii; 30sp–11sp typography hierarchy with tabular numerals for step counts and metrics.
+- Motion toolkit (`HealthMotion`): shared duration, easing and spring tokens; press-bounce spring feedback on goal chips, buttons, segmented control, notice actions and nav items; light haptics on selection / confirmation; 28ms staggered list entrance; animated tab switching and stats range transitions; shimmer skeleton placeholders on first load, driven by the new `HealthUiState.loaded` flag set on the repository's first emission (covered by one new ViewModel unit test); ring and bar-chart easing aligned to the same tokens.
+- Redesigned Today, Stats, History and Settings screens, floating capsule navigation and pill snackbar: restyled cards, goal chips, notice cards, sensor status pill (breathing dot while tracking), metric tiles, info rows and empty states; all interactions, validation rules, copy and data paths are unchanged.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

@@ -6,8 +6,9 @@
 - [x] Room 每日步数存储、偏好设置与基线编解码（含单测）
 - [x] `TYPE_STEP_COUNTER` 传感器封装与运行时权限、降级提示
 - [x] 今日 / 统计 / 历史 / 设置四页界面、浅色深色主题与动效（含 ViewModel 单测）
+- [x] 界面按 ZenKit v2（ColorOS 风格）标准升级：语义色板与冷启动窗口底色、圆角 / 字号层级、按压回弹与错峰入场动效、四页与导航 / 骨架屏视觉重做（纯代码，不改功能边界）
 - [x] 接入 ZenKit 应用图标 v2.1 `health` 正式图标（自适应图标 + 各密度兜底图 + 深色启动窗口主题）
-- [x] 单元测试（43 个）与 debug 构建验证，`aapt2` 校验包名、中文应用名、正式图标与权限（无 INTERNET）
+- [x] 单元测试（44 个）与 debug 构建验证，`aapt2` 校验包名、中文应用名、正式图标与权限（无 INTERNET）
 - [ ] 模拟器无计步传感器降级界面实测（见下方「模拟器核验记录」）
 - [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测
 
@@ -23,12 +24,14 @@
 - 模拟器（`sdk_gphone64_x86_64` API 36）经 `adb shell pm list features` 确认没有 `android.hardware.sensor.stepcounter` 特性，无法在模拟器上产生真实计步数据；无传感器时进入降级演示模式，步数保持为 0。
 - 本次未能在模拟器上实测界面：共享模拟器 `emulator-5554` 的锁（`F:/code/h1s97x/.locks/emulator`）自 00:23 起被其他 ZenKit 应用的验证任务持续占用（期间前台在 `com.zenkit.video` → `com.zenkit.keyboard` → `com.zenkit.manager` 间切换），到 01:25 仍未释放；按锁协议未绕过占用，也未新建 AVD。降级提示页、四页界面、主题切换与输入校验的界面表现仅经编译与 JVM 单测覆盖，需在空闲模拟器或真机上补验。
 - 统计与历史的有数据界面（柱状图、历史列表、达标徽标）无法由无传感器模拟器自然产生，也未做本地数据注入验证；真机实时计步与传感器事件路径仅由 JVM 单测与代码审查覆盖，尚未在带计步传感器的真机上实测。
+- 本次 ColorOS 风格视觉升级只做了 JVM 单元测试与 `assembleDebug` 构建；按要求全程未启动模拟器 / AVD、未做上机实测，深浅色观感、按压回弹 / 错峰入场、首次加载骨架屏与页面过渡的视觉效果尚未经真机或模拟器验收，留待统一安排。
 
 ## 模拟器核验记录
 
 - 00:23–01:25 期间多次轮询 `F:/code/h1s97x/polish-shots/lock.sh emu-acquire`（含每 5 秒、每 1 秒与每 0.1 秒轮询，累计约 1 小时），锁始终被占用（owner 记录为 `manager-verify-78eef617` 等），未获得锁，因此未安装 APK、未截图、未做界面实测；`adb install` 与 `am start` 均未执行，避免干扰其他任务。
 - 仅做了只读探测：`adb devices` 显示 `emulator-5554 device`；`getprop ro.build.version.sdk` 为 36，型号 `sdk_gphone64_x86_64`；`pm list features` 无 `android.hardware.sensor.stepcounter`，预期进入「当前设备不支持硬件计步」降级演示模式。
-- 静态与 JVM 侧已验证：`aapt2 dump badging` 包名 `com.zenkit.health`、versionName `0.1.0`、应用名「健康计步」、图标指向 `mipmap-anydpi-v26/ic_launcher.xml`；`aapt2 dump permissions` 仅 `ACTIVITY_RECOGNITION` 与 AndroidX 自动生成的应用内动态接收器权限，无 `INTERNET`；`testDebugUnitTest` 43 个单测全部通过。
+- 静态与 JVM 侧已验证：`aapt2 dump badging` 包名 `com.zenkit.health`、versionName `0.1.0`、应用名「健康计步」、图标指向 `mipmap-anydpi-v26/ic_launcher.xml`；`aapt2 dump permissions` 仅 `ACTIVITY_RECOGNITION` 与 AndroidX 自动生成的应用内动态接收器权限，无 `INTERNET`；当次 `testDebugUnitTest` 43 个单测全部通过。
+- ColorOS 风格视觉升级轮次：`testDebugUnitTest` 44 个单测全部通过（新增 `HealthUiState.loaded` 用例 1 个），`:app:assembleDebug` 构建成功；按本轮要求未启动模拟器 / AVD，未安装 APK、未截图、未做界面实测。
 
 ## 后续可做
 
