@@ -48,9 +48,12 @@ object StepStatistics {
     const val MONTH_COUNT = 6
     const val DAYS_PER_WEEK = 7
 
+    /** LocalDate 支持的最大 epochDay；超出会让日期换算抛异常，聚合与列表统一过滤掉这类异常记录。 */
+    val MAX_SUPPORTED_EPOCH_DAY: Long = LocalDate.MAX.toEpochDay()
+
     fun summarize(records: List<DailySteps>, today: LocalDate, range: StatsRange): StatsSummary {
         val usable = records
-            .filter { it.steps > 0 && it.epochDay <= today.toEpochDay() }
+            .filter { it.steps > 0 && it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY && it.epochDay <= today.toEpochDay() }
             .associate { it.epochDay to it.steps }
         val points = when (range) {
             StatsRange.DAY -> dailyPoints(usable, today)
@@ -74,7 +77,7 @@ object StepStatistics {
     /** 按周一起算的「本周 vs 上周」对比：本周只统计到今天，未来日期不计入。 */
     fun compareWeeks(records: List<DailySteps>, today: LocalDate, dailyTargetSteps: Int): WeekComparison {
         val usable = records
-            .filter { it.steps > 0 && it.epochDay <= today.toEpochDay() }
+            .filter { it.steps > 0 && it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY && it.epochDay <= today.toEpochDay() }
             .associate { it.epochDay to it.steps }
         val currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val previousWeekStart = currentWeekStart.minusWeeks(1)
@@ -100,7 +103,11 @@ object StepStatistics {
      */
     fun history(records: List<DailySteps>, upToEpochDay: Long? = null): List<DailySteps> =
         records
-            .filter { it.steps > 0 && (upToEpochDay == null || it.epochDay <= upToEpochDay) }
+            .filter {
+                it.steps > 0 &&
+                    it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY &&
+                    (upToEpochDay == null || it.epochDay <= upToEpochDay)
+            }
             .sortedByDescending { it.epochDay }
 
     fun weekdayZh(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {

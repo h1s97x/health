@@ -237,6 +237,25 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `out of range epoch days are ignored instead of crashing date conversion`() {
+        val weird = listOf(
+            DailySteps(Long.MAX_VALUE, 5_000),
+            DailySteps(StepStatistics.MAX_SUPPORTED_EPOCH_DAY + 1, 4_000),
+            DailySteps(-1L, 3_000),
+            DailySteps(today.toEpochDay(), 2_000),
+        )
+        val summary = StepStatistics.summarize(weird, today, StatsRange.MONTH)
+        assertEquals(2_000, summary.totalSteps)
+        assertEquals(2_000, summary.bestSteps)
+        val fields = StepStatistics.summarize(weird, today, StatsRange.DAY)
+        assertEquals(2_000, fields.totalSteps)
+        val comparison = StepStatistics.compareWeeks(weird, today, dailyTargetSteps = 8_000)
+        assertEquals(2_000, comparison.currentWeekSteps)
+        assertEquals(listOf(today.toEpochDay()), StepStatistics.history(weird).map { it.epochDay })
+        assertEquals(emptyList(), StepStatistics.history(weird, upToEpochDay = today.toEpochDay() - 1))
+    }
+
+    @Test
     fun `weekday and month day labels cover every enum value`() {
         assertEquals(
             listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
