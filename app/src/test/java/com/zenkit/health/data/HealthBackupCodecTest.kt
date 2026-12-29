@@ -103,6 +103,8 @@ class HealthBackupCodecTest {
             "$header\nDAY=10, 100,1",
             "$header\nDAY=10,99999999999,1",
             "$header\nDAY=10,100,1\nDAY=10,2,3,4",
+            "$header\nDAY=365243219163,100,1",
+            "$header\nDAY=9223372036854775807,100,1",
         )
         invalid.forEach { raw ->
             assertNull(HealthBackupCodec.decode(raw), "raw=$raw")

@@ -2,6 +2,7 @@ package com.zenkit.health.data
 
 import com.zenkit.health.domain.DailySteps
 import com.zenkit.health.domain.HealthSettings
+import com.zenkit.health.domain.StepStatistics
 
 /** 本地备份内容：一份设置 + 全部每日步数。 */
 data class HealthBackup(
@@ -44,7 +45,9 @@ object HealthBackupCodec {
             if (!line.startsWith(KEY_DAY)) return null
             val parts = line.removePrefix(KEY_DAY).split(",")
             if (parts.size != 3) return null
-            val epochDay = parts[0].toLongOrNull()?.takeIf { it >= 0 } ?: return null
+            // 超出 LocalDate 范围的日期会让历史 / 统计页换算日期时抛异常，按无效备份整体拒绝。
+            val epochDay = parts[0].toLongOrNull()
+                ?.takeIf { it in 0L..StepStatistics.MAX_SUPPORTED_EPOCH_DAY } ?: return null
             val steps = parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
             val updatedAt = parts[2].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             days[epochDay] = DailySteps(epochDay = epochDay, steps = steps, updatedAt = updatedAt)
