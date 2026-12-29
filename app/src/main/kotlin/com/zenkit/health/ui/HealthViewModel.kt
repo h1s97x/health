@@ -51,7 +51,7 @@ class HealthViewModel(
         viewModelScope.launch {
             repository.days.collect { days ->
                 _uiState.update { state ->
-                    state.copy(days = days, todayEpochDay = currentEpochDay())
+                    state.copy(days = days, todayEpochDay = currentEpochDay(), loaded = true)
                 }
             }
         }

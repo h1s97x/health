@@ -425,4 +425,13 @@ class HealthViewModelTest {
         assertEquals(0, viewModel.uiState.value.estimate.remainingSteps)
         assertEquals(133, viewModel.uiState.value.estimate.progressPercent)
     }
+
+    @Test
+    fun `repository first emission marks state as loaded`() {
+        assertFalse(HealthUiState().loaded)
+
+        val viewModel = createViewModel()
+
+        assertTrue(viewModel.uiState.value.loaded)
+    }
 }

@@ -39,6 +39,8 @@ data class HealthUiState(
     val sensorStatus: SensorStatus = SensorStatus.UNSUPPORTED,
     val message: HealthMessage? = null,
     val messageId: Long = 0L,
+    /** 仓库首次发出数据后置为 true，界面据此结束骨架加载状态。 */
+    val loaded: Boolean = false,
 ) {
     val todaySteps: Int
         get() = days.firstOrNull { it.epochDay == todayEpochDay }?.steps ?: 0
