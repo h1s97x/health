@@ -1,5 +1,6 @@
 package com.zenkit.health.ui
 
+import com.zenkit.health.data.HealthBackupCodec
 import com.zenkit.health.data.HealthStore
 import com.zenkit.health.data.StepRepository
 import com.zenkit.health.domain.DailySteps
@@ -7,6 +8,7 @@ import com.zenkit.health.domain.HealthRules
 import com.zenkit.health.domain.HealthSettings
 import com.zenkit.health.domain.SensorAnchor
 import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.hardware.StepSensor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,6 +79,13 @@ class HealthViewModelTest {
             state.value = (state.value.filterNot { it.epochDay == epochDay } + updated)
                 .sortedBy { it.epochDay }
             return updated
+        }
+
+        var replaceCalls = 0
+
+        override suspend fun replaceAll(days: List<DailySteps>) {
+            replaceCalls++
+            state.value = days.sortedBy { it.epochDay }
         }
     }
 
@@ -388,6 +397,108 @@ class HealthViewModelTest {
         assertEquals(1, store.settingsWrites)
         assertNull(viewModel.uiState.value.message)
         assertEquals(initialId, viewModel.uiState.value.messageId)
+    }
+
+    @Test
+    fun `setUnitSystem persists only when units change and never emits a message`() {
+        val viewModel = createViewModel()
+        val initialId = viewModel.uiState.value.messageId
+
+        viewModel.setUnitSystem(UnitSystem.METRIC)
+        assertEquals(0, store.settingsWrites)
+
+        viewModel.setUnitSystem(UnitSystem.IMPERIAL)
+        assertEquals(UnitSystem.IMPERIAL, viewModel.uiState.value.settings.unitSystem)
+        assertEquals(UnitSystem.IMPERIAL, store.settings.unitSystem)
+        assertEquals(1, store.settingsWrites)
+
+        viewModel.setUnitSystem(UnitSystem.IMPERIAL)
+        assertEquals(1, store.settingsWrites)
+        assertNull(viewModel.uiState.value.message)
+        assertEquals(initialId, viewModel.uiState.value.messageId)
+    }
+
+    @Test
+    fun `exportBackup emits header settings and every stored day`() {
+        repository = FakeStepRepository(
+            listOf(
+                DailySteps(epochDay = day - 1, steps = 3_000, updatedAt = 10L),
+                DailySteps(epochDay = day, steps = 5_000, updatedAt = 20L),
+            ),
+        )
+        store.settings = HealthSettings(targetSteps = 8_000, heightCm = 175, weightKg = 70)
+        val viewModel = createViewModel()
+
+        val text = viewModel.exportBackup()
+        val lines = text.trim().lines()
+        assertEquals("ZENKIT-HEALTH-BACKUP", lines[0])
+        assertEquals("VERSION=1", lines[1])
+        assertEquals("SETTINGS=2|8000|175|70|SYSTEM|METRIC", lines[2])
+        assertEquals("DAY=${day - 1},3000,10", lines[3])
+        assertEquals("DAY=$day,5000,20", lines[4])
+        assertEquals(5, lines.size)
+    }
+
+    @Test
+    fun `importBackup replaces settings and days and reports success`() {
+        repository = FakeStepRepository(listOf(DailySteps(epochDay = day - 5, steps = 100, updatedAt = 1L)))
+        val viewModel = createViewModel()
+        val backup = HealthBackupCodec.encode(
+            HealthSettings(
+                targetSteps = 10_000,
+                heightCm = 180,
+                weightKg = 75,
+                themeMode = ThemeMode.DARK,
+                unitSystem = UnitSystem.IMPERIAL,
+            ),
+            listOf(
+                DailySteps(epochDay = day - 1, steps = 4_000, updatedAt = 50L),
+                DailySteps(epochDay = day, steps = 7_000, updatedAt = 60L),
+            ),
+        )
+
+        assertTrue(viewModel.importBackup(backup))
+        val state = viewModel.uiState.value
+        assertEquals(10_000, state.settings.targetSteps)
+        assertEquals(UnitSystem.IMPERIAL, state.settings.unitSystem)
+        assertEquals(ThemeMode.DARK, state.settings.themeMode)
+        assertEquals(10_000, store.settings.targetSteps)
+        assertEquals(1, store.settingsWrites)
+        assertEquals(1, repository.replaceCalls)
+        assertEquals(listOf(day - 1, day), state.days.map { it.epochDay })
+        assertEquals(7_000, state.todaySteps)
+        assertEquals(HealthMessage.BACKUP_IMPORTED, state.message)
+    }
+
+    @Test
+    fun `invalid backup changes nothing and reports the error`() {
+        repository = FakeStepRepository(listOf(DailySteps(epochDay = day, steps = 2_000, updatedAt = 1L)))
+        store.settings = HealthSettings(targetSteps = 6_000)
+        val viewModel = createViewModel()
+        val initialId = viewModel.uiState.value.messageId
+
+        assertFalse(viewModel.importBackup("broken backup text"))
+        assertFalse(viewModel.importBackup(null))
+        assertEquals(6_000, viewModel.uiState.value.settings.targetSteps)
+        assertEquals(0, store.settingsWrites)
+        assertEquals(0, repository.replaceCalls)
+        assertEquals(listOf(2_000), viewModel.uiState.value.days.map { it.steps })
+        assertEquals(HealthMessage.BACKUP_INVALID, viewModel.uiState.value.message)
+        assertEquals(initialId + 2, viewModel.uiState.value.messageId)
+    }
+
+    @Test
+    fun `notifyBackupExported reports success and failure messages`() {
+        val viewModel = createViewModel()
+        val initialId = viewModel.uiState.value.messageId
+
+        viewModel.notifyBackupExported(true)
+        assertEquals(HealthMessage.BACKUP_EXPORTED, viewModel.uiState.value.message)
+        assertEquals(initialId + 1, viewModel.uiState.value.messageId)
+
+        viewModel.notifyBackupExported(false)
+        assertEquals(HealthMessage.BACKUP_EXPORT_FAILED, viewModel.uiState.value.message)
+        assertEquals(initialId + 2, viewModel.uiState.value.messageId)
     }
 
     @Test

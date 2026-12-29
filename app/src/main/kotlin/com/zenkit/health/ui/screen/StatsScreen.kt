@@ -44,6 +44,7 @@ import com.zenkit.health.R
 import com.zenkit.health.domain.StatsRange
 import com.zenkit.health.domain.StatsSummary
 import com.zenkit.health.domain.StepStatistics
+import com.zenkit.health.domain.WeekComparison
 import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.ShimmerBox
@@ -52,6 +53,7 @@ import com.zenkit.health.ui.components.EmptyState
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
 import com.zenkit.health.ui.components.HealthIcon
+import com.zenkit.health.ui.components.MiniProgressBar
 import com.zenkit.health.ui.components.SegmentedControl
 import com.zenkit.health.ui.components.StepBarChart
 import com.zenkit.health.ui.formatSteps
@@ -137,8 +139,14 @@ fun StatsScreen(state: HealthUiState) {
                         val summary = remember(state.days, today, target) {
                             StepStatistics.summarize(state.days, today, target)
                         }
+                        val weekComparison = remember(state.days, today, state.settings.targetSteps) {
+                            StepStatistics.compareWeeks(state.days, today, state.settings.targetSteps)
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             SummaryCard(summary)
+                            if (target == StatsRange.WEEK) {
+                                WeekCompareCard(weekComparison)
+                            }
                             ChartCard(summary)
                         }
                     }
@@ -232,6 +240,97 @@ private fun SummaryCard(summary: StatsSummary) {
                 }
             }
         }
+    }
+}
+
+/** 周视图专属：本周累计与上周对比、相对每周目标（每日目标 × 7）的完成进度。 */
+@Composable
+private fun WeekCompareCard(comparison: WeekComparison) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val percent = comparison.deltaPercent
+    val deltaText = when {
+        percent == null -> stringResource(R.string.stats_week_no_previous)
+        percent > 0 -> stringResource(R.string.stats_week_delta_up, percent)
+        percent < 0 -> stringResource(R.string.stats_week_delta_down, -percent)
+        else -> stringResource(R.string.stats_week_delta_flat)
+    }
+    val deltaColor = when {
+        percent == null || percent == 0 -> palette.mutedText
+        percent > 0 -> palette.successContent
+        else -> colors.error
+    }
+    HealthCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.stats_week_compare_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .clip(HealthPillShape)
+                    .background(palette.surfaceAlt)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = deltaText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = deltaColor,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.stats_week_current),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = formatSteps(comparison.currentWeekSteps),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.stats_week_previous),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = formatSteps(comparison.previousWeekSteps),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = palette.mutedText,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        MiniProgressBar(
+            progress = comparison.goalProgress,
+            tint = if (comparison.goalPercent >= 100) palette.goalEnd else colors.primary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(
+                R.string.stats_week_goal,
+                formatSteps(comparison.weeklyGoalSteps),
+                comparison.goalPercent,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.mutedText,
+        )
     }
 }
 

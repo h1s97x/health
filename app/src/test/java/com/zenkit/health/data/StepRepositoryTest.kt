@@ -1,5 +1,6 @@
 package com.zenkit.health.data
 
+import com.zenkit.health.domain.DailySteps
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,14 @@ class StepRepositoryTest {
 
         override suspend fun upsert(entity: StepDayEntity) {
             state.value = state.value + (entity.epochDay to entity)
+        }
+
+        override suspend fun upsertAll(entities: List<StepDayEntity>) {
+            state.value = state.value + entities.associateBy { it.epochDay }
+        }
+
+        override suspend fun clear() {
+            state.value = emptyMap()
         }
     }
 
@@ -48,5 +57,27 @@ class StepRepositoryTest {
 
         repository.addSteps(6L, Int.MAX_VALUE, 3L)
         assertEquals(Int.MAX_VALUE, repository.addSteps(6L, 500, 4L).steps)
+    }
+
+    @Test
+    fun `replaceAll swaps every stored day for the imported records`() = runTest {
+        val repository = RoomStepRepository(FakeStepDao())
+        repository.addSteps(100L, 500, 1L)
+        repository.addSteps(101L, 600, 2L)
+
+        val imported = listOf(
+            DailySteps(epochDay = 100L, steps = 9_999, updatedAt = 99L),
+            DailySteps(epochDay = 200L, steps = 4_321, updatedAt = 88L),
+        )
+        repository.replaceAll(imported)
+
+        assertEquals(listOf(200L, 100L), repository.days.first().map { it.epochDay })
+        assertEquals(9_999, repository.getDay(100L)?.steps)
+        assertEquals(99L, repository.getDay(100L)?.updatedAt)
+        assertEquals(4_321, repository.getDay(200L)?.steps)
+        assertNull(repository.getDay(101L))
+
+        repository.replaceAll(emptyList())
+        assertEquals(emptyList(), repository.days.first())
     }
 }

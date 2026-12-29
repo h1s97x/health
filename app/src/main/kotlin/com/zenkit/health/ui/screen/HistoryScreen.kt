@@ -30,7 +30,9 @@ import com.zenkit.health.R
 import com.zenkit.health.domain.DailySteps
 import com.zenkit.health.domain.HealthMetrics
 import com.zenkit.health.domain.HealthSettings
+import com.zenkit.health.domain.HealthUnits
 import com.zenkit.health.domain.StepStatistics
+import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.ShimmerBox
 import com.zenkit.health.ui.staggeredAppear
@@ -124,6 +126,7 @@ private fun HistoryRow(
         HealthMetrics.estimate(day.steps, settings.targetSteps, settings.heightCm, settings.weightKg)
     }
     val isToday = day.epochDay == today.toEpochDay()
+    val imperial = settings.unitSystem == UnitSystem.IMPERIAL
 
     HealthCard(modifier = modifier, contentPadding = 16.dp, shape = HealthRowShape) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,8 +186,8 @@ private fun HistoryRow(
         ) {
             Text(
                 text = stringResource(
-                    R.string.history_meta,
-                    formatDistance(estimate.distanceKm),
+                    if (imperial) R.string.history_meta_imperial else R.string.history_meta,
+                    formatDistance(if (imperial) HealthUnits.milesFromKm(estimate.distanceKm) else estimate.distanceKm),
                     estimate.caloriesKcal,
                 ),
                 style = MaterialTheme.typography.bodySmall,

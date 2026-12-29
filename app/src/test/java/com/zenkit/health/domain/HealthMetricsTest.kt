@@ -39,6 +39,21 @@ class HealthMetricsTest {
     }
 
     @Test
+    fun `bmi follows chinese adult categories and clamps inputs`() {
+        assertEquals(22.49, HealthMetrics.bmi(170, 65), 0.01)
+        assertEquals(24.22, HealthMetrics.bmi(160, 62), 0.01)
+        assertEquals(BmiCategory.UNDERWEIGHT, HealthMetrics.bmiCategory(18.49))
+        assertEquals(BmiCategory.NORMAL, HealthMetrics.bmiCategory(18.5))
+        assertEquals(BmiCategory.NORMAL, HealthMetrics.bmiCategory(23.9))
+        assertEquals(BmiCategory.OVERWEIGHT, HealthMetrics.bmiCategory(24.0))
+        assertEquals(BmiCategory.OVERWEIGHT, HealthMetrics.bmiCategory(27.9))
+        assertEquals(BmiCategory.OBESE, HealthMetrics.bmiCategory(28.0))
+        // 越界输入按规则范围截断：身高 100cm、体重 300kg 得到上限 300；身高 250cm、体重 30kg 得到 4.8
+        assertEquals(300.0, HealthMetrics.bmi(10, 999), 0.001)
+        assertEquals(4.8, HealthMetrics.bmi(250, 10), 0.001)
+    }
+
+    @Test
     fun `rules validate target height and weight ranges`() {
         assertTrue(HealthSettings().isValid)
         assertTrue(HealthRules.isValidTarget(6000))

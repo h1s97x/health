@@ -30,6 +30,10 @@ enum class HealthMessage {
     REBOOT_RESET,
     DAY_CHANGED,
     SENSOR_START_FAILED,
+    BACKUP_EXPORTED,
+    BACKUP_EXPORT_FAILED,
+    BACKUP_IMPORTED,
+    BACKUP_INVALID,
 }
 
 data class HealthUiState(

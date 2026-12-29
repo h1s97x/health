@@ -1,10 +1,19 @@
 # Changelog
 
-All notable changes to ZenKit Health will be documented in this file.
+All notable changes to Health will be documented in this file.
 
 The format is based on Keep a Changelog.
 
 ## [Unreleased]
+
+### Added
+
+- BMI reference on the Settings body-metrics card (Chinese adult categories: underweight < 18.5, normal 18.5–23.9, overweight 24.0–27.9, obese ≥ 28.0), computed by `HealthMetrics.bmi` / `bmiCategory` with range-clamped inputs and covered by unit tests.
+- Weekly comparison card on the Stats screen when the Week range is selected: current week vs previous week totals, delta percentage (green when up, red when down, muted when flat or no previous data) and progress against the weekly goal (daily target × 7), backed by `StepStatistics.compareWeeks` with unit tests.
+- Metric / imperial switch in Settings: `HealthSettings.unitSystem` stored as settings codec v2 while v1 records still decode as metric; height / weight inputs switch to inches / pounds with translated validation errors, distance is shown in miles on Today and History, body preview shows feet and miles, and `HealthUnits` provides the conversion helpers covered by unit tests.
+- Local backup export and import: `HealthBackupCodec` defines a plain-text `ZENKIT-HEALTH-BACKUP` v1 format (settings line reusing `HealthStateCodec` plus one row per day); Settings screen buttons open the system file picker (`CreateDocument` / `OpenDocument`) so no storage permission or network is needed; imports validate the whole file before replacing settings and daily records (`RoomStepRepository.replaceAll`) and report exported / imported / invalid messages.
+- Reduce-motion support: `rememberReduceMotion` reads the system animator duration scale (refreshed on resume) and `LocalReduceMotion` makes press bounce, staggered list entrance, shimmer placeholders, the sensor status breathing dot and empty-state reveal fall back to static states; regular Compose animations already follow the system scale.
+- Android 12+ system splash screen in `values-v31/themes.xml` (window splash background, icon and icon background colour matching the launcher icon); Android 8–11 keep the existing cold-start window background.
 
 ### Changed
 

@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import com.zenkit.health.ui.HealthApp
 import com.zenkit.health.ui.HealthViewModel
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as HealthApplication).container
@@ -28,6 +30,29 @@ class MainActivity : ComponentActivity() {
         viewModel.onPermissionResult(granted)
     }
 
+    // 导出 / 导入本地备份：经由系统文件选择器，不申请存储权限，不联网。
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ok = runCatching {
+            val text = viewModel.exportBackup()
+            val stream = contentResolver.openOutputStream(uri, "wt")
+                ?: contentResolver.openOutputStream(uri, "w")
+                ?: error("backup output stream unavailable")
+            stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        }.isSuccess
+        viewModel.notifyBackupExported(ok)
+    }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = runCatching { readBackupText(uri) }.getOrNull()
+        viewModel.importBackup(text)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -36,6 +61,8 @@ class MainActivity : ComponentActivity() {
                 viewModel = viewModel,
                 onRequestPermission = ::requestStepPermission,
                 onOpenSystemSettings = ::openAppSettings,
+                onExportBackup = ::requestExportBackup,
+                onImportBackup = ::requestImportBackup,
             )
         }
     }
@@ -64,11 +91,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun requestExportBackup() {
+        runCatching {
+            exportBackupLauncher.launch("zenkit-health-backup-${LocalDate.now()}.txt")
+        }.onFailure { viewModel.notifyBackupExported(false) }
+    }
+
+    private fun requestImportBackup() {
+        runCatching {
+            importBackupLauncher.launch(arrayOf("text/plain", "text/*", "application/octet-stream"))
+        }.onFailure { viewModel.importBackup(null) }
+    }
+
+    /** 读取备份文件文本；超过上限或流不可用时返回 null，按无效备份处理。 */
+    private fun readBackupText(uri: Uri): String? {
+        val input = contentResolver.openInputStream(uri) ?: return null
+        return input.use { stream ->
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(8 * 1024)
+            while (true) {
+                val read = stream.read(chunk)
+                if (read < 0) break
+                if (buffer.size() + read > MAX_BACKUP_BYTES) return null
+                buffer.write(chunk, 0, read)
+            }
+            String(buffer.toByteArray(), Charsets.UTF_8)
+        }
+    }
+
     private fun openAppSettings() {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:$packageName"),
         )
         runCatching { startActivity(intent) }
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 512 * 1024
     }
 }

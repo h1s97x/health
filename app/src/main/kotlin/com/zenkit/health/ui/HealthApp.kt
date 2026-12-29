@@ -80,6 +80,8 @@ fun HealthApp(
     viewModel: HealthViewModel,
     onRequestPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
@@ -88,13 +90,16 @@ fun HealthApp(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    HealthTheme(darkTheme = darkTheme) {
+    val reduceMotion = rememberReduceMotion()
+    HealthTheme(darkTheme = darkTheme, reduceMotion = reduceMotion) {
         HealthContent(
             viewModel = viewModel,
             state = state,
             darkTheme = darkTheme,
             onRequestPermission = onRequestPermission,
             onOpenSystemSettings = onOpenSystemSettings,
+            onExportBackup = onExportBackup,
+            onImportBackup = onImportBackup,
         )
     }
 }
@@ -106,6 +111,8 @@ private fun HealthContent(
     darkTheme: Boolean,
     onRequestPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
 ) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedTab = HealthTab.entries[selectedIndex]
@@ -183,6 +190,9 @@ private fun HealthContent(
                         onTargetSave = { viewModel.setTargetSteps(it) },
                         onBodySave = { height, weight -> viewModel.setBodyMetrics(height, weight) },
                         onThemeModeChange = viewModel::setThemeMode,
+                        onUnitSystemChange = viewModel::setUnitSystem,
+                        onExportBackup = onExportBackup,
+                        onImportBackup = onImportBackup,
                     )
                 }
             }

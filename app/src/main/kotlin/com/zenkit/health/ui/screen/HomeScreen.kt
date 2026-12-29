@@ -35,7 +35,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.R
 import com.zenkit.health.domain.HealthRules
+import com.zenkit.health.domain.HealthUnits
 import com.zenkit.health.domain.StepStatistics
+import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.SensorStatus
@@ -112,6 +114,7 @@ fun HomeScreen(
     val todayDate = remember(state.todayEpochDay) { StepStatistics.formatDate(state.todayEpochDay) }
     val notice = sensorNotice(state.sensorStatus)
     val customSelected = settings.targetSteps !in HealthRules.TARGET_PRESETS
+    val imperial = settings.unitSystem == UnitSystem.IMPERIAL
     val noticeAction: (() -> Unit)? = when (state.sensorStatus) {
         SensorStatus.PERMISSION_REQUIRED -> onRequestPermission
         SensorStatus.PERMISSION_DENIED -> onOpenSystemSettings
@@ -282,8 +285,10 @@ fun HomeScreen(
                             MetricTile(
                                 glyph = HealthGlyph.ROUTE,
                                 label = stringResource(R.string.home_metric_distance),
-                                value = formatDistance(estimate.distanceKm),
-                                unit = stringResource(R.string.home_metric_km),
+                                value = formatDistance(
+                                    if (imperial) HealthUnits.milesFromKm(estimate.distanceKm) else estimate.distanceKm,
+                                ),
+                                unit = stringResource(if (imperial) R.string.home_metric_mi else R.string.home_metric_km),
                                 tint = palette.distanceTint,
                                 container = palette.distanceContainer,
                                 modifier = Modifier.weight(1f),
@@ -300,7 +305,17 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = stringResource(R.string.home_metrics_caption, settings.heightCm, settings.weightKg),
+                            text = if (imperial) {
+                                val totalInches = HealthUnits.inchesFromCm(settings.heightCm)
+                                stringResource(
+                                    R.string.home_metrics_caption_imperial,
+                                    totalInches / HealthUnits.INCHES_PER_FOOT,
+                                    totalInches % HealthUnits.INCHES_PER_FOOT,
+                                    HealthUnits.poundsFromKg(settings.weightKg),
+                                )
+                            } else {
+                                stringResource(R.string.home_metrics_caption, settings.heightCm, settings.weightKg)
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.mutedText,

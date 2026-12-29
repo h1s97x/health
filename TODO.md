@@ -9,6 +9,7 @@
 - [x] 界面按 ZenKit v2（ColorOS 风格）标准升级：语义色板与冷启动窗口底色、圆角 / 字号层级、按压回弹与错峰入场动效、四页与导航 / 骨架屏视觉重做（纯代码，不改功能边界）
 - [x] 接入 ZenKit 应用图标 v2.1 `health` 正式图标（自适应图标 + 各密度兜底图 + 深色启动窗口主题）
 - [x] 单元测试（44 个）与 debug 构建验证，`aapt2` 校验包名、中文应用名、正式图标与权限（无 INTERNET）
+- [x] 补齐纯代码功能缺口：体重 BMI 参考、每周对比上周与周目标进度、公制 / 英制单位切换、本地备份导出 / 导入（系统文件选择器，离线）、减弱动画无障碍适配、Android 12+ 系统启动页
 - [ ] 模拟器无计步传感器降级界面实测（见下方「模拟器核验记录」）
 - [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测
 
@@ -20,7 +21,10 @@
 - 系统日期被手动往回调时按新日期重建基线，这一天此前的记录保持不变，之后的步数记到新日期。
 - 累计原始值先转 `Long`，单次增量截断在 `Int` 范围内（`0..Int.MAX_VALUE`），极端情况下单日步数封顶于 `Int.MAX_VALUE`。
 - 距离与热量为估算值：步幅 ≈ 身高 × 0.415 米，热量 = 体重 × 公里 × 0.708，未考虑步频、坡度与个体差异，仅供参考，不能替代医疗或运动建议。
-- 单位固定为公制（公里 / 千卡 / cm / kg），暂不支持英制切换。
+- 默认公制（公里 / 千卡 / cm / kg），可在设置切换为英制（英里 / 千卡 / 英寸 / 磅）；数据内部始终按公制保存，切换只影响展示与输入，换算按四舍五入取整。
+- 启动页仅 Android 12+ 走系统 Splash Screen API（`values-v31/themes.xml`：窗口底色 + 图标），Android 8–11 仍只有冷启动窗口底色，不单独展示启动图标页。
+- 减弱动画通过系统「动画时长比例 = 0」（无障碍移除动画 / 开发者选项）触发，自绘动效退化为静态；其余 Compose 动画由系统自动跟随该比例。该适配只经 JVM 单测与代码审查覆盖，未在真机 / 模拟器上做视觉验收；更大字号（字体缩放）下的布局检查同样需要真机 / 模拟器，尚未进行。
+- 本地备份为纯文本格式（`ZENKIT-HEALTH-BACKUP` v1：`SETTINGS=...` 一行 + 每天一行 `DAY=epochDay,steps,updatedAt`），导入时整体校验、任一行不合法即拒绝且不改动现有数据；不含计步基线锚点，导入后重启前的新增步数仍从当前基线继续累计。备份文件通过系统文件选择器保存或读取，未在真机上验证不同文件提供器的兼容性。
 - 模拟器（`sdk_gphone64_x86_64` API 36）经 `adb shell pm list features` 确认没有 `android.hardware.sensor.stepcounter` 特性，无法在模拟器上产生真实计步数据；无传感器时进入降级演示模式，步数保持为 0。
 - 本次未能在模拟器上实测界面：共享模拟器 `emulator-5554` 的锁（`F:/code/h1s97x/.locks/emulator`）自 00:23 起被其他 ZenKit 应用的验证任务持续占用（期间前台在 `com.zenkit.video` → `com.zenkit.keyboard` → `com.zenkit.manager` 间切换），到 01:25 仍未释放；按锁协议未绕过占用，也未新建 AVD。降级提示页、四页界面、主题切换与输入校验的界面表现仅经编译与 JVM 单测覆盖，需在空闲模拟器或真机上补验。
 - 统计与历史的有数据界面（柱状图、历史列表、达标徽标）无法由无传感器模拟器自然产生，也未做本地数据注入验证；真机实时计步与传感器事件路径仅由 JVM 单测与代码审查覆盖，尚未在带计步传感器的真机上实测。
@@ -32,11 +36,10 @@
 - 仅做了只读探测：`adb devices` 显示 `emulator-5554 device`；`getprop ro.build.version.sdk` 为 36，型号 `sdk_gphone64_x86_64`；`pm list features` 无 `android.hardware.sensor.stepcounter`，预期进入「当前设备不支持硬件计步」降级演示模式。
 - 静态与 JVM 侧已验证：`aapt2 dump badging` 包名 `com.zenkit.health`、versionName `0.1.0`、应用名「健康计步」、图标指向 `mipmap-anydpi-v26/ic_launcher.xml`；`aapt2 dump permissions` 仅 `ACTIVITY_RECOGNITION` 与 AndroidX 自动生成的应用内动态接收器权限，无 `INTERNET`；当次 `testDebugUnitTest` 43 个单测全部通过。
 - ColorOS 风格视觉升级轮次：`testDebugUnitTest` 44 个单测全部通过（新增 `HealthUiState.loaded` 用例 1 个），`:app:assembleDebug` 构建成功；按本轮要求未启动模拟器 / AVD，未安装 APK、未截图、未做界面实测。
+- TODO 纯代码缺口补齐轮次：本轮新增源码与单测**尚未完成编译验证**——两次 `testDebugUnitTest + assembleDebug` 排队拿到构建槽后，均在编译阶段被其他任务的 `./gradlew --stop` 中断（共享 Gradle daemon 被外部停止），按用户「先保存代码」的收口要求未再重跑；下次构建需优先执行 `:app:testDebugUnitTest :app:assembleDebug` 并核对新增单测数量、`aapt2` 校验 `values-v31` 启动页属性；按要求未启动模拟器 / AVD，界面、备份文件选择器、启动页与减弱动画均未做上机实测。
 
 ## 后续可做
 
-- 启动页（Splash Screen API）
-- 前台服务 / 健康数据接入（Health Connect）以支持后台计步与系统级步数同步
-- 单位切换（英制）、体重 BMI 参考、每周目标趋势对比
-- 导出 / 导入本地备份（不联网前提下通过系统文件选择器完成）
-- 动画减弱（Remove animations）无障碍适配与更大字号布局检查
+- 前台服务 / 健康数据接入（Health Connect）以支持后台计步与系统级步数同步（需要真机、运行时权限与新增依赖，无法纯代码完成）
+- 更大字号（字体缩放 / 显示大小）下的四页与导航布局检查（需要真机或模拟器做视觉验收）
+- 备份文件选择器在不同厂商文件管理器下的兼容性验证（需要真机或模拟器）

@@ -43,9 +43,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.BuildConfig
 import com.zenkit.health.R
+import com.zenkit.health.domain.BmiCategory
 import com.zenkit.health.domain.HealthMetrics
 import com.zenkit.health.domain.HealthRules
+import com.zenkit.health.domain.HealthUnits
 import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.ui.HealthUiState
 import com.zenkit.health.ui.components.GoalChip
 import com.zenkit.health.ui.components.HealthCard
@@ -53,8 +56,10 @@ import com.zenkit.health.ui.components.HealthGlyph
 import com.zenkit.health.ui.components.HealthIcon
 import com.zenkit.health.ui.components.InfoRow
 import com.zenkit.health.ui.components.PrimaryButton
+import com.zenkit.health.ui.components.SecondaryButton
 import com.zenkit.health.ui.components.SectionLabel
 import com.zenkit.health.ui.components.SegmentedControl
+import com.zenkit.health.ui.formatBmi
 import com.zenkit.health.ui.formatDistance
 import com.zenkit.health.ui.formatSteps
 import com.zenkit.health.ui.formatStride
@@ -62,7 +67,7 @@ import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthSmallShape
 
-private const val SETTINGS_STAGGER_ITEMS = 12
+private const val SETTINGS_STAGGER_ITEMS = 16
 
 private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system
@@ -70,13 +75,28 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.theme_dark
 }
 
-/** 设置页：每日目标（预设 + 自定义）、身体数据（身高体重）、深浅色模式、计步说明与关于隐私。 */
+private fun BmiCategory.labelRes(): Int = when (this) {
+    BmiCategory.UNDERWEIGHT -> R.string.bmi_underweight
+    BmiCategory.NORMAL -> R.string.bmi_normal
+    BmiCategory.OVERWEIGHT -> R.string.bmi_overweight
+    BmiCategory.OBESE -> R.string.bmi_obese
+}
+
+private fun UnitSystem.labelRes(): Int = when (this) {
+    UnitSystem.METRIC -> R.string.units_metric
+    UnitSystem.IMPERIAL -> R.string.units_imperial
+}
+
+/** 设置页：每日目标（预设 + 自定义）、身体数据（身高体重）、深浅色模式、单位制、本地备份、计步说明与关于隐私。 */
 @Composable
 fun SettingsScreen(
     state: HealthUiState,
     onTargetSave: (Int) -> Unit,
     onBodySave: (Int, Int) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onUnitSystemChange: (UnitSystem) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
 ) {
     val palette = HealthDesign.palette
     val colors = MaterialTheme.colorScheme
@@ -85,25 +105,42 @@ fun SettingsScreen(
     val focusManager = LocalFocusManager.current
     val targetFocusRequester = remember { FocusRequester() }
 
+    val units = settings.unitSystem
+    val imperial = units == UnitSystem.IMPERIAL
+
     var targetInput by rememberSaveable(settings.targetSteps) { mutableStateOf(settings.targetSteps.toString()) }
-    var heightInput by rememberSaveable(settings.heightCm) { mutableStateOf(settings.heightCm.toString()) }
-    var weightInput by rememberSaveable(settings.weightKg) { mutableStateOf(settings.weightKg.toString()) }
+    var heightInput by rememberSaveable(units, settings.heightCm) {
+        mutableStateOf(
+            if (imperial) HealthUnits.inchesFromCm(settings.heightCm).toString() else settings.heightCm.toString(),
+        )
+    }
+    var weightInput by rememberSaveable(units, settings.weightKg) {
+        mutableStateOf(
+            if (imperial) HealthUnits.poundsFromKg(settings.weightKg).toString() else settings.weightKg.toString(),
+        )
+    }
 
     val parsedTarget = targetInput.trim().toIntOrNull()
     val targetError = parsedTarget == null || !HealthRules.isValidTarget(parsedTarget)
-    val parsedHeight = heightInput.trim().toIntOrNull()
-    val heightError = parsedHeight == null || !HealthRules.isValidHeight(parsedHeight)
-    val parsedWeight = weightInput.trim().toIntOrNull()
-    val weightError = parsedWeight == null || !HealthRules.isValidWeight(parsedWeight)
+    val parsedHeightInput = heightInput.trim().toIntOrNull()
+    val validHeightCm = (if (imperial) parsedHeightInput?.let(HealthUnits::cmFromInches) else parsedHeightInput)
+        ?.takeIf { HealthRules.isValidHeight(it) }
+    val heightError = validHeightCm == null
+    val parsedWeightInput = weightInput.trim().toIntOrNull()
+    val validWeightKg = (if (imperial) parsedWeightInput?.let(HealthUnits::kgFromPounds) else parsedWeightInput)
+        ?.takeIf { HealthRules.isValidWeight(it) }
+    val weightError = validWeightKg == null
     val targetChanged = !targetError && parsedTarget != settings.targetSteps
-    val bodyChanged = !heightError && !weightError &&
-        (parsedHeight != settings.heightCm || parsedWeight != settings.weightKg)
+    val bodyChanged = validHeightCm != null && validWeightKg != null &&
+        (validHeightCm != settings.heightCm || validWeightKg != settings.weightKg)
 
-    val previewHeight = parsedHeight?.takeIf { !heightError } ?: settings.heightCm
-    val previewWeight = parsedWeight?.takeIf { !weightError } ?: settings.weightKg
+    val previewHeight = validHeightCm ?: settings.heightCm
+    val previewWeight = validWeightKg ?: settings.weightKg
 
     val themeModes = ThemeMode.entries
     val themeLabels = themeModes.map { stringResource(it.labelRes()) }
+    val unitSystems = UnitSystem.entries
+    val unitLabels = unitSystems.map { stringResource(it.labelRes()) }
 
     val saveTarget: () -> Unit = {
         focusManager.clearFocus()
@@ -111,8 +148,8 @@ fun SettingsScreen(
     }
     val saveBody: () -> Unit = {
         focusManager.clearFocus()
-        if (!heightError && !weightError) {
-            onBodySave(parsedHeight, parsedWeight)
+        if (validHeightCm != null && validWeightKg != null) {
+            onBodySave(validHeightCm, validWeightKg)
         }
     }
 
@@ -247,11 +284,22 @@ fun SettingsScreen(
                         value = heightInput,
                         onValueChange = { raw -> heightInput = raw.filter { it.isDigit() }.take(3) },
                         modifier = Modifier.weight(1f),
-                        label = { Text(stringResource(R.string.settings_height_label), maxLines = 1) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (imperial) R.string.settings_height_label_imperial else R.string.settings_height_label,
+                                ),
+                                maxLines = 1,
+                            )
+                        },
                         isError = heightError,
                         supportingText = {
                             if (heightError) {
-                                Text(stringResource(R.string.settings_height_error))
+                                Text(
+                                    stringResource(
+                                        if (imperial) R.string.settings_height_error_imperial else R.string.settings_height_error,
+                                    ),
+                                )
                             }
                         },
                         singleLine = true,
@@ -263,11 +311,22 @@ fun SettingsScreen(
                         value = weightInput,
                         onValueChange = { raw -> weightInput = raw.filter { it.isDigit() }.take(3) },
                         modifier = Modifier.weight(1f),
-                        label = { Text(stringResource(R.string.settings_weight_label), maxLines = 1) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (imperial) R.string.settings_weight_label_imperial else R.string.settings_weight_label,
+                                ),
+                                maxLines = 1,
+                            )
+                        },
                         isError = weightError,
                         supportingText = {
                             if (weightError) {
-                                Text(stringResource(R.string.settings_weight_error))
+                                Text(
+                                    stringResource(
+                                        if (imperial) R.string.settings_weight_error_imperial else R.string.settings_weight_error,
+                                    ),
+                                )
                             }
                         },
                         singleLine = true,
@@ -285,16 +344,38 @@ fun SettingsScreen(
                         .background(palette.surfaceAlt)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(
-                        text = stringResource(
-                            R.string.settings_body_preview,
-                            formatStride(HealthMetrics.strideMeters(previewHeight)),
-                            formatDistance(HealthMetrics.distanceKm(10_000, previewHeight)),
-                            formatSteps(HealthMetrics.caloriesKcal(10_000, previewHeight, previewWeight)),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.mutedText,
-                    )
+                    val bmi = HealthMetrics.bmi(previewHeight, previewWeight)
+                    Column {
+                        Text(
+                            text = if (imperial) {
+                                stringResource(
+                                    R.string.settings_body_preview_imperial,
+                                    formatDistance(HealthUnits.feetFromMeters(HealthMetrics.strideMeters(previewHeight))),
+                                    formatDistance(HealthUnits.milesFromKm(HealthMetrics.distanceKm(10_000, previewHeight))),
+                                    formatSteps(HealthMetrics.caloriesKcal(10_000, previewHeight, previewWeight)),
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.settings_body_preview,
+                                    formatStride(HealthMetrics.strideMeters(previewHeight)),
+                                    formatDistance(HealthMetrics.distanceKm(10_000, previewHeight)),
+                                    formatSteps(HealthMetrics.caloriesKcal(10_000, previewHeight, previewWeight)),
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.settings_body_bmi,
+                                formatBmi(bmi),
+                                stringResource(HealthMetrics.bmiCategory(bmi).labelRes()),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 PrimaryButton(
@@ -336,15 +417,79 @@ fun SettingsScreen(
             }
         }
 
+        // ---------- 单位制 ----------
+        item(key = "units_label") {
+            SectionLabel(
+                text = stringResource(R.string.settings_section_units),
+                modifier = Modifier.staggeredAppear(7, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
+        }
+        item(key = "units") {
+            HealthCard(modifier = Modifier.staggeredAppear(8, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
+                Text(
+                    text = stringResource(R.string.settings_units_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.settings_units_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(12.dp))
+                SegmentedControl(
+                    options = unitLabels,
+                    selectedIndex = unitSystems.indexOf(settings.unitSystem),
+                    onSelect = { onUnitSystemChange(unitSystems[it]) },
+                )
+            }
+        }
+
+        // ---------- 数据备份 ----------
+        item(key = "backup_label") {
+            SectionLabel(
+                text = stringResource(R.string.settings_section_backup),
+                modifier = Modifier.staggeredAppear(9, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
+        }
+        item(key = "backup") {
+            HealthCard(modifier = Modifier.staggeredAppear(10, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
+                Text(
+                    text = stringResource(R.string.settings_backup_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.settings_backup_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                )
+                Spacer(Modifier.height(12.dp))
+                SecondaryButton(
+                    text = stringResource(R.string.settings_backup_export),
+                    onClick = onExportBackup,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(
+                    text = stringResource(R.string.settings_backup_import),
+                    onClick = onImportBackup,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
         // ---------- 计步说明 ----------
         item(key = "guide_label") {
             SectionLabel(
                 text = stringResource(R.string.settings_section_guide),
-                modifier = Modifier.staggeredAppear(7, maxAnimated = SETTINGS_STAGGER_ITEMS),
+                modifier = Modifier.staggeredAppear(11, maxAnimated = SETTINGS_STAGGER_ITEMS),
             )
         }
         item(key = "guide") {
-            HealthCard(modifier = Modifier.staggeredAppear(8, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
+            HealthCard(modifier = Modifier.staggeredAppear(12, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 GuideItem(
                     glyph = HealthGlyph.STEPS,
                     title = stringResource(R.string.settings_guide_sensor_title),
@@ -373,12 +518,12 @@ fun SettingsScreen(
         item(key = "about_label") {
             SectionLabel(
                 text = stringResource(R.string.settings_section_about),
-                modifier = Modifier.staggeredAppear(9, maxAnimated = SETTINGS_STAGGER_ITEMS),
+                modifier = Modifier.staggeredAppear(13, maxAnimated = SETTINGS_STAGGER_ITEMS),
             )
         }
         item(key = "about") {
             HealthCard(
-                modifier = Modifier.staggeredAppear(10, maxAnimated = SETTINGS_STAGGER_ITEMS),
+                modifier = Modifier.staggeredAppear(14, maxAnimated = SETTINGS_STAGGER_ITEMS),
                 contentPadding = 8.dp,
             ) {
                 Column(modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -410,7 +555,7 @@ fun SettingsScreen(
             }
         }
         item(key = "privacy") {
-            HealthCard(modifier = Modifier.staggeredAppear(11, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
+            HealthCard(modifier = Modifier.staggeredAppear(15, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Box(
                         modifier = Modifier

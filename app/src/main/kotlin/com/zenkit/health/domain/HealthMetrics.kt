@@ -15,6 +15,9 @@ data class HealthEstimate(
     val goalReached: Boolean,
 )
 
+/** 中国成人 BMI 分级。 */
+enum class BmiCategory { UNDERWEIGHT, NORMAL, OVERWEIGHT, OBESE }
+
 /**
  * 步行距离与热量估算（原创实现，思路来自公开的步行步幅与热量系数）：
  * - 步幅 ≈ 身高 × 0.415；
@@ -36,6 +39,21 @@ object HealthMetrics {
     fun caloriesKcal(steps: Int, heightCm: Int, weightKg: Int): Int {
         val safeWeight = weightKg.coerceIn(HealthRules.MIN_WEIGHT_KG, HealthRules.MAX_WEIGHT_KG)
         return (safeWeight * distanceKm(steps, heightCm) * WALKING_CALORIE_FACTOR).roundToInt()
+    }
+
+    /** 体重指数 BMI = 体重(kg) ÷ 身高(m)²，输入越界时按规则范围截断。 */
+    fun bmi(heightCm: Int, weightKg: Int): Double {
+        val meters = heightCm.coerceIn(HealthRules.MIN_HEIGHT_CM, HealthRules.MAX_HEIGHT_CM) / 100.0
+        val safeWeight = weightKg.coerceIn(HealthRules.MIN_WEIGHT_KG, HealthRules.MAX_WEIGHT_KG)
+        return safeWeight / (meters * meters)
+    }
+
+    /** 中国成人 BMI 分级（WS/T 428-2013）：< 18.5 偏瘦，18.5–23.9 正常，24.0–27.9 超重，≥ 28 肥胖。 */
+    fun bmiCategory(bmi: Double): BmiCategory = when {
+        bmi < 18.5 -> BmiCategory.UNDERWEIGHT
+        bmi < 24.0 -> BmiCategory.NORMAL
+        bmi < 28.0 -> BmiCategory.OVERWEIGHT
+        else -> BmiCategory.OBESE
     }
 
     fun estimate(steps: Int, targetSteps: Int, heightCm: Int, weightKg: Int): HealthEstimate {

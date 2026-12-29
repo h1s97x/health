@@ -25,11 +25,28 @@ data class StatsSummary(
     val hasData: Boolean,
 )
 
+/** 本周与上周的步数对比，以及相对每周目标（每日目标 × 7）的完成情况。 */
+data class WeekComparison(
+    val currentWeekSteps: Int,
+    val previousWeekSteps: Int,
+    /** 本周累计减上周累计。 */
+    val deltaSteps: Int,
+    /** 相对上周的变化百分比；上周为 0 时无法计算，为 null。 */
+    val deltaPercent: Int?,
+    /** 每周目标 = 每日目标 × 7。 */
+    val weeklyGoalSteps: Int,
+    /** 本周累计完成每周目标的百分比，可超过 100。 */
+    val goalPercent: Int,
+    /** 进度条用的完成比例，限定在 0..1。 */
+    val goalProgress: Float,
+)
+
 /** 按日 / 周 / 月聚合每日记录，供统计页柱状图与摘要使用。 */
 object StepStatistics {
     const val DAY_COUNT = 7
     const val WEEK_COUNT = 6
     const val MONTH_COUNT = 6
+    const val DAYS_PER_WEEK = 7
 
     fun summarize(records: List<DailySteps>, today: LocalDate, range: StatsRange): StatsSummary {
         val usable = records
@@ -51,6 +68,28 @@ object StepStatistics {
             bestSteps = best,
             bestLabel = bestPoint?.fullLabel,
             hasData = best > 0,
+        )
+    }
+
+    /** 按周一起算的「本周 vs 上周」对比：本周只统计到今天，未来日期不计入。 */
+    fun compareWeeks(records: List<DailySteps>, today: LocalDate, dailyTargetSteps: Int): WeekComparison {
+        val usable = records
+            .filter { it.steps > 0 && it.epochDay <= today.toEpochDay() }
+            .associate { it.epochDay to it.steps }
+        val currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val previousWeekStart = currentWeekStart.minusWeeks(1)
+        val current = sumRange(usable, currentWeekStart.toEpochDay(), today.toEpochDay())
+        val previous = sumRange(usable, previousWeekStart.toEpochDay(), currentWeekStart.minusDays(1).toEpochDay())
+        val delta = current - previous
+        val weeklyGoal = dailyTargetSteps.coerceAtLeast(1) * DAYS_PER_WEEK
+        return WeekComparison(
+            currentWeekSteps = current,
+            previousWeekSteps = previous,
+            deltaSteps = delta,
+            deltaPercent = if (previous > 0) Math.round(delta * 100.0 / previous).toInt() else null,
+            weeklyGoalSteps = weeklyGoal,
+            goalPercent = Math.round(current * 100.0 / weeklyGoal).toInt(),
+            goalProgress = (current.toDouble() / weeklyGoal).coerceIn(0.0, 1.0).toFloat(),
         )
     }
 

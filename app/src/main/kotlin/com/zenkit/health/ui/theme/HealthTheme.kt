@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zenkit.health.ui.LocalReduceMotion
 
 /** ColorOS 风格圆角体系：胶囊 / 24dp 卡片 / 20dp 行 / 16dp 小控件 / 10dp 小磁贴。 */
 val HealthCardShape = RoundedCornerShape(24.dp)
@@ -278,14 +279,18 @@ private val HealthShapes = Shapes(
     extraLarge = HealthLargeShape,
 )
 
-/** 应用主题：ColorOS 中性灰底 + 大圆角白卡片 + 健康绿主色，深色模式同源切换。 */
+/** 应用主题：ColorOS 中性灰底 + 大圆角白卡片 + 健康绿主色，深色模式同源切换；[reduceMotion] 下发减弱动画开关。 */
 @Composable
 fun HealthTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
-    CompositionLocalProvider(LocalHealthPalette provides palette) {
+    CompositionLocalProvider(
+        LocalHealthPalette provides palette,
+        LocalReduceMotion provides reduceMotion,
+    ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
             shapes = HealthShapes,

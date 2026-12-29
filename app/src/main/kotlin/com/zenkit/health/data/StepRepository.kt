@@ -11,6 +11,9 @@ interface StepRepository {
     val days: Flow<List<DailySteps>>
     suspend fun getDay(epochDay: Long): DailySteps?
     suspend fun addSteps(epochDay: Long, deltaSteps: Int, updatedAt: Long): DailySteps
+
+    /** 用给定记录整体替换现有每日步数（本地备份导入使用）。 */
+    suspend fun replaceAll(days: List<DailySteps>)
 }
 
 class RoomStepRepository(
@@ -39,4 +42,11 @@ class RoomStepRepository(
             dao.upsert(entity)
             entity.toDomain()
         }
+
+    override suspend fun replaceAll(days: List<DailySteps>) {
+        writeLock.withLock {
+            dao.clear()
+            dao.upsertAll(days.map { it.toEntity() })
+        }
+    }
 }

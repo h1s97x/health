@@ -3,6 +3,7 @@ package com.zenkit.health.data
 import com.zenkit.health.domain.HealthSettings
 import com.zenkit.health.domain.SensorAnchor
 import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.domain.UnitSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,14 +15,38 @@ class HealthStateCodecTest {
             HealthSettings(),
             HealthSettings(targetSteps = 6000, heightCm = 176, weightKg = 58, themeMode = ThemeMode.DARK),
             HealthSettings(targetSteps = 12_345, heightCm = 199, weightKg = 95, themeMode = ThemeMode.LIGHT),
+            HealthSettings(
+                targetSteps = 6000,
+                heightCm = 175,
+                weightKg = 70,
+                themeMode = ThemeMode.DARK,
+                unitSystem = UnitSystem.IMPERIAL,
+            ),
         )
         values.forEach { settings ->
             assertEquals(settings, HealthStateCodec.decodeSettings(HealthStateCodec.encodeSettings(settings)))
         }
         assertEquals(
-            "1|6000|175|70|DARK",
+            "2|6000|175|70|DARK|METRIC",
             HealthStateCodec.encodeSettings(HealthSettings(6000, 175, 70, ThemeMode.DARK)),
         )
+        assertEquals(
+            "2|6000|175|70|DARK|IMPERIAL",
+            HealthStateCodec.encodeSettings(
+                HealthSettings(6000, 175, 70, ThemeMode.DARK, UnitSystem.IMPERIAL),
+            ),
+        )
+    }
+
+    @Test
+    fun `legacy v1 settings decode with metric units`() {
+        val legacy = HealthStateCodec.decodeSettings("1|6000|175|70|DARK")
+        assertEquals(
+            HealthSettings(targetSteps = 6000, heightCm = 175, weightKg = 70, themeMode = ThemeMode.DARK),
+            legacy,
+        )
+        assertEquals(UnitSystem.METRIC, legacy.unitSystem)
+        assertEquals(legacy, HealthStateCodec.decodeSettingsOrNull("1|6000|175|70|DARK"))
     }
 
     @Test
@@ -38,10 +63,14 @@ class HealthStateCodecTest {
             "1|999|170|65|SYSTEM",
             "1|8000|99|65|SYSTEM",
             "1|8000|170|301|SYSTEM",
+            "2|8000|170|65|SYSTEM|GB",
+            "2|8000|170|65|SYSTEM|METRIC|extra",
+            "3|8000|170|65|SYSTEM|METRIC",
             "garbage",
         )
         invalid.forEach { raw ->
             assertEquals(HealthSettings(), HealthStateCodec.decodeSettings(raw), "raw=$raw")
+            assertNull(HealthStateCodec.decodeSettingsOrNull(raw), "raw=$raw")
         }
     }
 

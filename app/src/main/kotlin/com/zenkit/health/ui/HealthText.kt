@@ -11,6 +11,10 @@ fun HealthMessage.textRes(): Int = when (this) {
     HealthMessage.REBOOT_RESET -> R.string.message_reboot_reset
     HealthMessage.DAY_CHANGED -> R.string.message_day_changed
     HealthMessage.SENSOR_START_FAILED -> R.string.message_sensor_start_failed
+    HealthMessage.BACKUP_EXPORTED -> R.string.message_backup_exported
+    HealthMessage.BACKUP_EXPORT_FAILED -> R.string.message_backup_export_failed
+    HealthMessage.BACKUP_IMPORTED -> R.string.message_backup_imported
+    HealthMessage.BACKUP_INVALID -> R.string.message_backup_invalid
 }
 
 fun formatSteps(steps: Int): String = String.format(Locale.CHINA, "%,d", steps)
@@ -18,6 +22,8 @@ fun formatSteps(steps: Int): String = String.format(Locale.CHINA, "%,d", steps)
 fun formatDistance(km: Double): String = String.format(Locale.CHINA, "%.2f", km)
 
 fun formatStride(meters: Double): String = String.format(Locale.CHINA, "%.2f", meters)
+
+fun formatBmi(bmi: Double): String = String.format(Locale.CHINA, "%.1f", bmi)
 
 /** 柱状图顶部的紧凑步数：不足一万显示千分位，超过一万显示「x.x万」。 */
 fun formatCompactSteps(steps: Int): String {

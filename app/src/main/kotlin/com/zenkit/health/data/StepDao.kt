@@ -16,4 +16,10 @@ interface StepDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: StepDayEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<StepDayEntity>)
+
+    @Query("DELETE FROM step_days")
+    suspend fun clear()
 }

@@ -6,6 +6,7 @@ data class HealthSettings(
     val heightCm: Int = HealthRules.DEFAULT_HEIGHT_CM,
     val weightKg: Int = HealthRules.DEFAULT_WEIGHT_KG,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val unitSystem: UnitSystem = UnitSystem.METRIC,
 ) {
     val isValid: Boolean
         get() = HealthRules.isValidTarget(targetSteps) &&

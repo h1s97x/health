@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zenkit.health.AppContainer
+import com.zenkit.health.data.HealthBackupCodec
 import com.zenkit.health.data.HealthStore
 import com.zenkit.health.data.StepRepository
 import com.zenkit.health.domain.HealthRules
 import com.zenkit.health.domain.SensorBaselineEvent
 import com.zenkit.health.domain.StepCounterTracker
 import com.zenkit.health.domain.ThemeMode
+import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.hardware.StepSensor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +123,37 @@ class HealthViewModel(
         if (current.themeMode != mode) {
             updateSettings(current.copy(themeMode = mode))
         }
+    }
+
+    /** 切换公制 / 英制展示与输入；内部仍按公制保存，切换后不弹提示。 */
+    fun setUnitSystem(units: UnitSystem) {
+        val current = _uiState.value.settings
+        if (current.unitSystem != units) {
+            updateSettings(current.copy(unitSystem = units))
+        }
+    }
+
+    /** 生成当前设置与全部每日步数的备份文本；纯内存拼接，不触碰文件系统。 */
+    fun exportBackup(): String = HealthBackupCodec.encode(_uiState.value.settings, _uiState.value.days)
+
+    /** 导入备份：解析成功则覆盖设置与每日步数并提示；任何一行不合法都整体放弃、不做改动。 */
+    fun importBackup(raw: String?): Boolean {
+        val backup = HealthBackupCodec.decode(raw)
+        if (backup == null) {
+            emitMessage(HealthMessage.BACKUP_INVALID)
+            return false
+        }
+        updateSettings(backup.settings)
+        viewModelScope.launch {
+            val result = runCatching { repository.replaceAll(backup.days) }
+            emitMessage(if (result.isSuccess) HealthMessage.BACKUP_IMPORTED else HealthMessage.BACKUP_INVALID)
+        }
+        return true
+    }
+
+    /** 宿主写文件后回调：成功 / 失败各弹一次提示。 */
+    fun notifyBackupExported(success: Boolean) {
+        emitMessage(if (success) HealthMessage.BACKUP_EXPORTED else HealthMessage.BACKUP_EXPORT_FAILED)
     }
 
     fun dismissMessage(id: Long) {

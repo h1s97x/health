@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenkit.health.R
 import com.zenkit.health.ui.HealthHaptic
+import com.zenkit.health.ui.LocalReduceMotion
 import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.SensorStatus
 import com.zenkit.health.ui.pressBounce
@@ -219,6 +220,59 @@ fun PrimaryButton(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
+    }
+}
+
+/** 次要操作药丸按钮：surfaceAlt 填充 + 发丝描边，用于导出 / 导入等非主操作，带按压回弹与触感反馈。 */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: HealthGlyph? = null,
+) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = rememberHealthHaptics()
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .pressBounce(interactionSource = interaction, enabled = enabled, pressedScale = 0.95f)
+            .clip(HealthPillShape)
+            .background(palette.surfaceAlt)
+            .border(1.dp, palette.hairline, HealthPillShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = colors.primary.copy(alpha = 0.18f)),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    haptics(HealthHaptic.CLICK)
+                    onClick()
+                },
+            )
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                HealthIcon(
+                    glyph = icon,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (enabled) colors.onSurface else palette.mutedText,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) colors.onSurface else palette.mutedText,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -453,17 +507,23 @@ fun SensorStatusPill(
             content = palette.warningContent
         }
     }
-    val breathing = status == SensorStatus.TRACKING
-    val transition = rememberInfiniteTransition(label = "sensorDotPulse")
-    val dotAlpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "sensorDotAlpha",
-    )
+    val reduceMotion = LocalReduceMotion.current
+    val breathing = status == SensorStatus.TRACKING && !reduceMotion
+    val dotAlpha = if (breathing) {
+        val transition = rememberInfiniteTransition(label = "sensorDotPulse")
+        val animated by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "sensorDotAlpha",
+        )
+        animated
+    } else {
+        1f
+    }
     Row(
         modifier = modifier
             .clip(HealthPillShape)
@@ -615,8 +675,11 @@ fun EmptyState(
     modifier: Modifier = Modifier,
 ) {
     val palette = HealthDesign.palette
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
+    val reduceMotion = LocalReduceMotion.current
+    var appeared by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (!reduceMotion) appeared = true
+    }
     val alpha by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
         animationSpec = HealthMotion.mediumTween(),

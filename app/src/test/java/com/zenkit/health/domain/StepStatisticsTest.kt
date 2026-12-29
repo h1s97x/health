@@ -94,6 +94,37 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `week comparison reports current versus previous week and weekly goal`() {
+        val comparison = StepStatistics.compareWeeks(records, today, dailyTargetSteps = 8000)
+
+        // 本周（12/28 周一起）只有 12/28 的 3000 步；上周 12/21–12/27 共 1000 + 2500 + 5000 步
+        assertEquals(3000, comparison.currentWeekSteps)
+        assertEquals(8500, comparison.previousWeekSteps)
+        assertEquals(-5500, comparison.deltaSteps)
+        assertEquals(-65, comparison.deltaPercent)
+        assertEquals(56_000, comparison.weeklyGoalSteps)
+        assertEquals(5, comparison.goalPercent)
+        assertEquals(3000f / 56_000f, comparison.goalProgress, 0.0001f)
+    }
+
+    @Test
+    fun `week comparison handles missing previous week and exceeded weekly goal`() {
+        val onlyCurrent = listOf(
+            DailySteps(today.toEpochDay(), 10_000),
+            DailySteps(today.minusDays(-1).toEpochDay(), 9999), // 未来日期不计入
+        )
+        val comparison = StepStatistics.compareWeeks(onlyCurrent, today, dailyTargetSteps = 1000)
+
+        assertEquals(10_000, comparison.currentWeekSteps)
+        assertEquals(0, comparison.previousWeekSteps)
+        assertEquals(10_000, comparison.deltaSteps)
+        assertNull(comparison.deltaPercent)
+        assertEquals(7_000, comparison.weeklyGoalSteps)
+        assertEquals(143, comparison.goalPercent)
+        assertEquals(1f, comparison.goalProgress)
+    }
+
+    @Test
     fun `history keeps non zero days newest first`() {
         val history = StepStatistics.history(
             listOf(
