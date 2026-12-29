@@ -471,12 +471,14 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_backup_export),
                     onClick = onExportBackup,
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = state.loaded,
                 )
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton(
                     text = stringResource(R.string.settings_backup_import),
                     onClick = onImportBackup,
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = state.loaded,
                 )
             }
         }

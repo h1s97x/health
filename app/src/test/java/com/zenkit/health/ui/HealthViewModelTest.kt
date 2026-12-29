@@ -82,9 +82,11 @@ class HealthViewModelTest {
         }
 
         var replaceCalls = 0
+        var failReplace = false
 
         override suspend fun replaceAll(days: List<DailySteps>) {
             replaceCalls++
+            if (failReplace) throw IllegalStateException("replace failed")
             state.value = days.sortedBy { it.epochDay }
         }
     }
@@ -485,6 +487,29 @@ class HealthViewModelTest {
         assertEquals(listOf(2_000), viewModel.uiState.value.days.map { it.steps })
         assertEquals(HealthMessage.BACKUP_INVALID, viewModel.uiState.value.message)
         assertEquals(initialId + 2, viewModel.uiState.value.messageId)
+    }
+
+    @Test
+    fun `failed backup replace keeps settings and days untouched and reports invalid`() {
+        repository = FakeStepRepository(listOf(DailySteps(epochDay = day, steps = 2_000, updatedAt = 1L)))
+        repository.failReplace = true
+        store.settings = HealthSettings(targetSteps = 6_000, heightCm = 165, weightKg = 55)
+        val viewModel = createViewModel()
+        val backup = HealthBackupCodec.encode(
+            HealthSettings(targetSteps = 10_000, heightCm = 180, weightKg = 75, themeMode = ThemeMode.DARK),
+            listOf(DailySteps(epochDay = day, steps = 9_000, updatedAt = 2L)),
+        )
+
+        assertTrue(viewModel.importBackup(backup))
+        val state = viewModel.uiState.value
+        assertEquals(6_000, state.settings.targetSteps)
+        assertEquals(165, state.settings.heightCm)
+        assertEquals(6_000, store.settings.targetSteps)
+        assertEquals(0, store.settingsWrites)
+        assertEquals(1, repository.replaceCalls)
+        assertEquals(listOf(2_000), state.days.map { it.steps })
+        assertEquals(2_000, state.todaySteps)
+        assertEquals(HealthMessage.BACKUP_INVALID, state.message)
     }
 
     @Test
