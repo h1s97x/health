@@ -116,4 +116,65 @@ class StepCounterTrackerTest {
         assertEquals(Int.MAX_VALUE, huge.deltaSteps)
         assertEquals(3_000_000_000L, huge.anchor.lastRawSteps)
     }
+    @Test
+    fun `fractional readings truncate and reboot to zero still reports reboot`() {
+        val tracker = StepCounterTracker()
+        assertEquals(SensorAnchor(100, day), tracker.onRawValue(100.9f, day)?.anchor)
+        val next = tracker.onRawValue(101.5f, day)!!
+        assertEquals(1, next.deltaSteps)
+        assertEquals(SensorAnchor(101, day), tracker.anchor)
+
+        val rebootToZero = tracker.onRawValue(0f, day)!!
+        assertEquals(0, rebootToZero.deltaSteps)
+        assertEquals(SensorBaselineEvent.REBOOT_RESET, rebootToZero.event)
+        assertEquals(SensorAnchor(0, day), tracker.anchor)
+
+        val afterReboot = tracker.onRawValue(12.9f, day)!!
+        assertEquals(12, afterReboot.deltaSteps)
+        assertNull(afterReboot.event)
+        assertEquals(SensorAnchor(12, day), tracker.anchor)
+    }
+
+    @Test
+    fun `reset and restore control the baseline explicitly`() {
+        val tracker = StepCounterTracker(SensorAnchor(500, day))
+        assertEquals(SensorAnchor(500, day), tracker.anchor)
+
+        tracker.restore(null)
+        assertNull(tracker.anchor)
+        assertEquals(SensorBaselineEvent.FIRST_BASELINE, tracker.onRawValue(50f, day)?.event)
+
+        tracker.restore(SensorAnchor(-1, day))
+        assertNull(tracker.anchor)
+
+        tracker.restore(SensorAnchor(9, day))
+        assertEquals(9L, tracker.anchor?.lastRawSteps)
+        tracker.reset()
+        assertNull(tracker.anchor)
+    }
+
+    @Test
+    fun `clock rollback with lower raw value rebuilds baseline without crediting steps`() {
+        val tracker = StepCounterTracker()
+        tracker.onRawValue(5_000f, day)
+
+        val result = tracker.onRawValue(20f, day - 1)!!
+        assertEquals(0, result.deltaSteps)
+        assertEquals(SensorBaselineEvent.DAY_CHANGED, result.event)
+        assertEquals(SensorAnchor(20, day - 1), tracker.anchor)
+    }
+
+    @Test
+    fun `huge first reading is stored and float precision limits later delta`() {
+        val tracker = StepCounterTracker()
+        val first = tracker.onRawValue(3_000_000_000f, day)!!
+        assertEquals(0, first.deltaSteps)
+        assertEquals(3_000_000_000L, first.anchor.lastRawSteps)
+
+        val later = tracker.onRawValue(3_000_000_256f, day)!!
+        assertEquals(256, later.deltaSteps)
+        assertNull(later.event)
+        assertEquals(3_000_000_256L, tracker.anchor?.lastRawSteps)
+    }
+
 }

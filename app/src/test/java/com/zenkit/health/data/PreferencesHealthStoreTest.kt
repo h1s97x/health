@@ -55,4 +55,16 @@ class InMemoryKeyValueStore : KeyValueStore {
     override fun putString(key: String, value: String) {
         values[key] = value
     }
+    @Test
+    fun `imperial settings persist with the v2 record format`() {
+        val keyValues = InMemoryKeyValueStore()
+        val store = PreferencesHealthStore(keyValues)
+        val imperial = HealthSettings(10_000, 182, 74, ThemeMode.LIGHT, com.zenkit.health.domain.UnitSystem.IMPERIAL)
+
+        store.saveSettings(imperial)
+
+        assertEquals(imperial, PreferencesHealthStore(keyValues).loadSettings())
+        assertEquals("2|10000|182|74|LIGHT|IMPERIAL", keyValues.getString(PreferencesHealthStore.KEY_SETTINGS))
+    }
+
 }

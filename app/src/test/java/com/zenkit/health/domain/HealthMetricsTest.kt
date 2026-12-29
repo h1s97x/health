@@ -70,4 +70,39 @@ class HealthMetricsTest {
         assertFalse(HealthSettings(targetSteps = 10).isValid)
         assertEquals(listOf(6000, 8000, 10000), HealthRules.TARGET_PRESETS)
     }
+    @Test
+    fun `estimate clamps invalid inputs and reports exact goal`() {
+        val negative = HealthMetrics.estimate(steps = -100, targetSteps = -5, heightCm = 170, weightKg = 65)
+        assertEquals(0, negative.steps)
+        assertEquals(0f, negative.progress)
+        assertEquals(0, negative.progressPercent)
+        assertEquals(1, negative.remainingSteps)
+        assertFalse(negative.goalReached)
+        assertEquals(0.0, negative.distanceKm)
+        assertEquals(0, negative.caloriesKcal)
+
+        val exact = HealthMetrics.estimate(steps = 8_000, targetSteps = 8_000, heightCm = 170, weightKg = 65)
+        assertEquals(1f, exact.progress)
+        assertEquals(100, exact.progressPercent)
+        assertEquals(0, exact.remainingSteps)
+        assertTrue(exact.goalReached)
+
+        val barely = HealthMetrics.estimate(steps = 7_999, targetSteps = 8_000, heightCm = 170, weightKg = 65)
+        assertFalse(barely.goalReached)
+        assertEquals(1, barely.remainingSteps)
+        assertEquals(100, barely.progressPercent)
+        assertEquals(0.999875f, barely.progress, 0.0001f)
+    }
+
+    @Test
+    fun `bmi category covers extremes and stride stays monotonic in height`() {
+        assertEquals(BmiCategory.UNDERWEIGHT, HealthMetrics.bmiCategory(10.0))
+        assertEquals(BmiCategory.OBESE, HealthMetrics.bmiCategory(100.0))
+        assertTrue(HealthMetrics.strideMeters(180) > HealthMetrics.strideMeters(170))
+        assertEquals(HealthMetrics.strideMeters(100), HealthMetrics.strideMeters(80))
+        assertEquals(HealthMetrics.strideMeters(250), HealthMetrics.strideMeters(400))
+        assertEquals(0, HealthMetrics.caloriesKcal(-10, 170, 65))
+        assertEquals(HealthMetrics.caloriesKcal(10_000, 170, 30), HealthMetrics.caloriesKcal(10_000, 170, 10))
+    }
+
 }

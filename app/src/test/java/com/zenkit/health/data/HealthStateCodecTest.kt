@@ -94,4 +94,28 @@ class HealthStateCodecTest {
             assertNull(HealthStateCodec.decodeAnchor(raw), "raw=$raw")
         }
     }
+    @Test
+    fun `settings range boundaries and anchor long limits decode exactly`() {
+        assertEquals(
+            HealthSettings(1_000, 100, 30, ThemeMode.LIGHT, UnitSystem.IMPERIAL),
+            HealthStateCodec.decodeSettingsOrNull("2|1000|100|30|LIGHT|IMPERIAL"),
+        )
+        assertEquals(
+            HealthSettings(100_000, 250, 300, ThemeMode.DARK, UnitSystem.METRIC),
+            HealthStateCodec.decodeSettingsOrNull("2|100000|250|300|DARK|METRIC"),
+        )
+        assertEquals(
+            HealthSettings(1_000, 250, 300, ThemeMode.LIGHT),
+            HealthStateCodec.decodeSettingsOrNull("1|1000|250|300|LIGHT"),
+        )
+        assertNull(HealthStateCodec.decodeSettingsOrNull("2|1001|99|30|LIGHT|METRIC"))
+        assertNull(HealthStateCodec.decodeSettingsOrNull("2|1000|100|30|LIGHT|IMPERIAL|"))
+        assertNull(HealthStateCodec.decodeSettingsOrNull("2|-1|100|30|LIGHT|METRIC"))
+
+        assertEquals(SensorAnchor(Long.MAX_VALUE, 20_000), HealthStateCodec.decodeAnchor("1|20000|9223372036854775807"))
+        assertEquals(SensorAnchor(0, 0), HealthStateCodec.decodeAnchor("1|0|0"))
+        assertNull(HealthStateCodec.decodeAnchor("1|20000|9223372036854775808"))
+        assertNull(HealthStateCodec.decodeAnchor("1|20000|1.5"))
+    }
+
 }
