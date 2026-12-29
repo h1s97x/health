@@ -18,6 +18,7 @@
 
     <string name="sensor_unsupported_title">当前设备不支持硬件计步</string>
     <string name="sensor_unsupported_desc">未检测到计步传感器（TYPE_STEP_COUNTER），已切换为降级演示模式：步数保持为 0，目标、估算、统计等界面仍可正常浏览。</string>
+    <string name="loading_steps">正在加载步数数据</string>
     <string name="sensor_permission_title">需要「身体活动」权限</string>
     <string name="sensor_permission_desc">读取硬件计步传感器需授予「身体活动」权限，步数只保存在本机，不会上传。</string>
     <string name="sensor_permission_denied_title">计步权限已被拒绝</string>

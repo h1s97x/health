@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,8 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.R
 import com.zenkit.health.domain.StatsRange
@@ -43,6 +46,9 @@ import com.zenkit.health.domain.StatsSummary
 import com.zenkit.health.domain.StepStatistics
 import com.zenkit.health.ui.HealthMotion
 import com.zenkit.health.ui.HealthUiState
+import com.zenkit.health.ui.ShimmerBox
+import com.zenkit.health.ui.staggeredAppear
+import com.zenkit.health.ui.components.EmptyState
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
 import com.zenkit.health.ui.components.HealthIcon
@@ -88,11 +94,10 @@ fun StatsScreen(state: HealthUiState) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") {
-            Column {
+            Column(modifier = Modifier.staggeredAppear(0)) {
                 Text(
                     text = stringResource(R.string.stats_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = colors.onBackground,
                 )
                 Spacer(Modifier.height(3.dp))
@@ -108,23 +113,35 @@ fun StatsScreen(state: HealthUiState) {
                 options = rangeLabels,
                 selectedIndex = rangeIndex,
                 onSelect = { rangeIndex = it },
+                modifier = Modifier.staggeredAppear(1),
             )
         }
         item(key = "content") {
             AnimatedContent(
-                targetState = range,
-                transitionSpec = {
-                    (fadeIn(tween(HealthMotion.MEDIUM_MS)) + slideInVertically(tween(HealthMotion.MEDIUM_MS)) { it / 20 }) togetherWith
-                        fadeOut(tween(HealthMotion.FAST_MS))
-                },
-                label = "statsContent",
-            ) { target ->
-                val summary = remember(state.days, today, target) {
-                    StepStatistics.summarize(state.days, today, target)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SummaryCard(summary)
-                    ChartCard(summary)
+                targetState = state.loaded,
+                modifier = Modifier.staggeredAppear(2),
+                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(120)) },
+                label = "statsLoaded",
+            ) { loaded ->
+                if (!loaded) {
+                    StatsSkeleton()
+                } else {
+                    AnimatedContent(
+                        targetState = range,
+                        transitionSpec = {
+                            (fadeIn(HealthMotion.mediumTween()) + slideInVertically(HealthMotion.mediumTween()) { it / 20 }) togetherWith
+                                fadeOut(HealthMotion.fastTween())
+                        },
+                        label = "statsContent",
+                    ) { target ->
+                        val summary = remember(state.days, today, target) {
+                            StepStatistics.summarize(state.days, today, target)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            SummaryCard(summary)
+                            ChartCard(summary)
+                        }
+                    }
                 }
             }
         }
@@ -233,7 +250,7 @@ private fun ChartCard(summary: StatsSummary) {
             Box(
                 modifier = Modifier
                     .clip(HealthPillShape)
-                    .background(palette.innerTile)
+                    .background(palette.surfaceAlt)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
@@ -249,43 +266,89 @@ private fun ChartCard(summary: StatsSummary) {
         if (summary.hasData) {
             StepBarChart(points = summary.points)
         } else {
-            EmptyChartPlaceholder()
+            EmptyState(
+                glyph = HealthGlyph.STEPS,
+                title = stringResource(R.string.stats_empty_title),
+                description = stringResource(R.string.stats_empty_desc),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp),
+            )
         }
     }
 }
 
+/** 统计页首次加载骨架：摘要卡 + 柱状图卡占位。 */
 @Composable
-private fun EmptyChartPlaceholder() {
+private fun StatsSkeleton() {
     val palette = HealthDesign.palette
-    val colors = MaterialTheme.colorScheme
+    val description = stringResource(R.string.loading_steps)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .clearAndSetSemantics { contentDescription = description },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(palette.innerTile),
-            contentAlignment = Alignment.Center,
-        ) {
-            HealthIcon(glyph = HealthGlyph.STEPS, modifier = Modifier.size(28.dp), tint = palette.mutedText)
+        HealthCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ShimmerBox(modifier = Modifier.width(64.dp).height(12.dp), shape = HealthPillShape)
+                    Spacer(Modifier.height(10.dp))
+                    ShimmerBox(modifier = Modifier.width(150.dp).height(30.dp), shape = RoundedCornerShape(8.dp))
+                }
+                ShimmerBox(modifier = Modifier.size(44.dp), shape = CircleShape)
+            }
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = palette.divider, thickness = 1.dp)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                repeat(2) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        ShimmerBox(modifier = Modifier.width(48.dp).height(12.dp), shape = HealthPillShape)
+                        Spacer(Modifier.height(8.dp))
+                        ShimmerBox(modifier = Modifier.width(84.dp).height(18.dp), shape = RoundedCornerShape(6.dp))
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.stats_empty_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.onSurface,
-        )
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = stringResource(R.string.stats_empty_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.mutedText,
-            textAlign = TextAlign.Center,
-        )
+        HealthCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ShimmerBox(modifier = Modifier.width(96.dp).height(18.dp), shape = RoundedCornerShape(6.dp))
+                Spacer(Modifier.weight(1f))
+                ShimmerBox(modifier = Modifier.width(64.dp).height(24.dp), shape = HealthPillShape)
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(186.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                listOf(0.42f, 0.66f, 0.34f, 0.9f, 0.58f, 0.74f, 0.5f).forEach { fraction ->
+                    ShimmerBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(fraction),
+                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(7) {
+                    ShimmerBox(
+                        modifier = Modifier.weight(1f).height(10.dp),
+                        shape = HealthPillShape,
+                    )
+                }
+            }
+        }
     }
 }

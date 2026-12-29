@@ -58,8 +58,11 @@ import com.zenkit.health.ui.components.SegmentedControl
 import com.zenkit.health.ui.formatDistance
 import com.zenkit.health.ui.formatSteps
 import com.zenkit.health.ui.formatStride
+import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthSmallShape
+
+private const val SETTINGS_STAGGER_ITEMS = 12
 
 private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system
@@ -116,11 +119,11 @@ fun SettingsScreen(
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = colors.onSurface,
         unfocusedTextColor = colors.onSurface,
-        focusedContainerColor = palette.innerTile,
-        unfocusedContainerColor = palette.innerTile,
+        focusedContainerColor = palette.surfaceAlt,
+        unfocusedContainerColor = palette.surfaceAlt,
         cursorColor = colors.primary,
         focusedBorderColor = colors.primary,
-        unfocusedBorderColor = palette.cardBorder,
+        unfocusedBorderColor = palette.hairline,
         errorBorderColor = colors.error,
         focusedLabelColor = colors.primary,
         unfocusedLabelColor = palette.mutedText,
@@ -135,11 +138,14 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "header") {
-            Column(modifier = Modifier.padding(bottom = 4.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(bottom = 4.dp)
+                    .staggeredAppear(0, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            ) {
                 Text(
                     text = stringResource(R.string.settings_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = colors.onBackground,
                 )
             }
@@ -147,10 +153,13 @@ fun SettingsScreen(
 
         // ---------- 每日目标 ----------
         item(key = "goal_label") {
-            SectionLabel(stringResource(R.string.settings_section_goal))
+            SectionLabel(
+                text = stringResource(R.string.settings_section_goal),
+                modifier = Modifier.staggeredAppear(1, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
         }
         item(key = "goal") {
-            HealthCard {
+            HealthCard(modifier = Modifier.staggeredAppear(2, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 Text(
                     text = stringResource(R.string.settings_goal_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -217,10 +226,13 @@ fun SettingsScreen(
 
         // ---------- 身体数据 ----------
         item(key = "body_label") {
-            SectionLabel(stringResource(R.string.settings_section_body))
+            SectionLabel(
+                text = stringResource(R.string.settings_section_body),
+                modifier = Modifier.staggeredAppear(3, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
         }
         item(key = "body") {
-            HealthCard {
+            HealthCard(modifier = Modifier.staggeredAppear(4, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 Text(
                     text = stringResource(R.string.settings_body_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -270,7 +282,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(HealthSmallShape)
-                        .background(palette.innerTile)
+                        .background(palette.surfaceAlt)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(
@@ -297,10 +309,13 @@ fun SettingsScreen(
 
         // ---------- 外观 ----------
         item(key = "appearance_label") {
-            SectionLabel(stringResource(R.string.settings_section_appearance))
+            SectionLabel(
+                text = stringResource(R.string.settings_section_appearance),
+                modifier = Modifier.staggeredAppear(5, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
         }
         item(key = "appearance") {
-            HealthCard {
+            HealthCard(modifier = Modifier.staggeredAppear(6, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 Text(
                     text = stringResource(R.string.settings_theme_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -323,10 +338,13 @@ fun SettingsScreen(
 
         // ---------- 计步说明 ----------
         item(key = "guide_label") {
-            SectionLabel(stringResource(R.string.settings_section_guide))
+            SectionLabel(
+                text = stringResource(R.string.settings_section_guide),
+                modifier = Modifier.staggeredAppear(7, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
         }
         item(key = "guide") {
-            HealthCard {
+            HealthCard(modifier = Modifier.staggeredAppear(8, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 GuideItem(
                     glyph = HealthGlyph.STEPS,
                     title = stringResource(R.string.settings_guide_sensor_title),
@@ -353,10 +371,16 @@ fun SettingsScreen(
 
         // ---------- 关于与隐私 ----------
         item(key = "about_label") {
-            SectionLabel(stringResource(R.string.settings_section_about))
+            SectionLabel(
+                text = stringResource(R.string.settings_section_about),
+                modifier = Modifier.staggeredAppear(9, maxAnimated = SETTINGS_STAGGER_ITEMS),
+            )
         }
         item(key = "about") {
-            HealthCard(contentPadding = 8.dp) {
+            HealthCard(
+                modifier = Modifier.staggeredAppear(10, maxAnimated = SETTINGS_STAGGER_ITEMS),
+                contentPadding = 8.dp,
+            ) {
                 Column(modifier = Modifier.padding(horizontal = 8.dp)) {
                     InfoRow(
                         label = stringResource(R.string.settings_about_name),
@@ -386,11 +410,11 @@ fun SettingsScreen(
             }
         }
         item(key = "privacy") {
-            HealthCard {
+            HealthCard(modifier = Modifier.staggeredAppear(11, maxAnimated = SETTINGS_STAGGER_ITEMS)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(palette.successContainer),
                         contentAlignment = Alignment.Center,
@@ -430,7 +454,7 @@ private fun GuideItem(
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(palette.successContainer),
             contentAlignment = Alignment.Center,

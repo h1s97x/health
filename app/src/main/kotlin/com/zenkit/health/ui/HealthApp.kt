@@ -4,7 +4,6 @@ import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -147,7 +146,7 @@ private fun HealthContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))),
+            .background(palette.background),
     ) {
         Column(
             modifier = Modifier
@@ -160,8 +159,8 @@ private fun HealthContent(
                     .weight(1f)
                     .fillMaxWidth(),
                 transitionSpec = {
-                    (fadeIn(tween(HealthMotion.MEDIUM_MS)) + slideInVertically(tween(HealthMotion.MEDIUM_MS)) { it / 28 }) togetherWith
-                        fadeOut(tween(HealthMotion.FAST_MS))
+                    (fadeIn(HealthMotion.enterTween()) + slideInVertically(HealthMotion.enterTween()) { it / 22 }) togetherWith
+                        fadeOut(HealthMotion.fastTween())
                 },
                 label = "healthTabContent",
             ) { tab ->
@@ -203,8 +202,15 @@ private fun HealthContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 92.dp),
-        )
+                .padding(start = 20.dp, end = 20.dp, bottom = 92.dp),
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = HealthPillShape,
+                containerColor = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            )
+        }
     }
 }
 
@@ -224,7 +230,7 @@ private fun FloatingCapsuleNav(
         shape = HealthPillShape,
         color = palette.navContainer,
         contentColor = colors.onSurface,
-        shadowElevation = if (palette.isDark) 0.dp else 16.dp,
+        shadowElevation = if (palette.isDark) 0.dp else 10.dp,
         tonalElevation = 0.dp,
         border = BorderStroke(1.dp, palette.navBorder),
     ) {
@@ -239,12 +245,12 @@ private fun FloatingCapsuleNav(
                 val scale = rememberPressedScale(interaction, pressedScale = 0.9f)
                 val container by animateColorAsState(
                     targetValue = if (isSelected) palette.navSelectedContainer else Color.Transparent,
-                    animationSpec = tween(HealthMotion.MEDIUM_MS),
+                    animationSpec = HealthMotion.mediumTween(),
                     label = "navContainer",
                 )
                 val content by animateColorAsState(
-                    targetValue = if (isSelected) colors.primary else colors.onSurface.copy(alpha = 0.55f),
-                    animationSpec = tween(HealthMotion.MEDIUM_MS),
+                    targetValue = if (isSelected) colors.primary else palette.mutedText,
+                    animationSpec = HealthMotion.mediumTween(),
                     label = "navContent",
                 )
                 val iconScale by animateFloatAsState(

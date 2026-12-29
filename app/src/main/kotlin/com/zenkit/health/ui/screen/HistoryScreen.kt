@@ -2,7 +2,6 @@ package com.zenkit.health.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.R
@@ -34,6 +32,9 @@ import com.zenkit.health.domain.HealthMetrics
 import com.zenkit.health.domain.HealthSettings
 import com.zenkit.health.domain.StepStatistics
 import com.zenkit.health.ui.HealthUiState
+import com.zenkit.health.ui.ShimmerBox
+import com.zenkit.health.ui.staggeredAppear
+import com.zenkit.health.ui.components.EmptyState
 import com.zenkit.health.ui.components.HealthCard
 import com.zenkit.health.ui.components.HealthGlyph
 import com.zenkit.health.ui.components.HealthIcon
@@ -42,6 +43,7 @@ import com.zenkit.health.ui.formatDistance
 import com.zenkit.health.ui.formatSteps
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
+import com.zenkit.health.ui.theme.HealthRowShape
 import java.time.LocalDate
 
 /** 历史页：按日期倒序展示每一天的步数、估算距离热量与目标完成情况；无记录时展示空状态。 */
@@ -61,60 +63,49 @@ fun HistoryScreen(state: HealthUiState) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
-            Column {
+            Column(modifier = Modifier.staggeredAppear(0)) {
                 Text(
                     text = stringResource(R.string.history_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = colors.onBackground,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = if (records.isEmpty()) {
-                        stringResource(R.string.history_subtitle_empty)
-                    } else {
-                        stringResource(R.string.history_subtitle, records.size, formatSteps(totalSteps))
+                    text = when {
+                        !state.loaded -> stringResource(R.string.loading_steps)
+                        records.isEmpty() -> stringResource(R.string.history_subtitle_empty)
+                        else -> stringResource(R.string.history_subtitle, records.size, formatSteps(totalSteps))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.mutedText,
                 )
             }
         }
-        if (records.isEmpty()) {
+        if (!state.loaded) {
+            items(count = 3) { index ->
+                HistorySkeletonRow(modifier = Modifier.staggeredAppear(index + 1, key = "history-skeleton-$index"))
+            }
+        } else if (records.isEmpty()) {
             item(key = "empty") {
-                HealthCard(contentPadding = 24.dp) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(palette.innerTile),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            HealthIcon(glyph = HealthGlyph.STEPS, modifier = Modifier.size(30.dp), tint = palette.mutedText)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = stringResource(R.string.history_empty_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.onSurface,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.history_empty_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.mutedText,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                HealthCard(modifier = Modifier.staggeredAppear(1, key = "history-empty"), contentPadding = 24.dp) {
+                    EmptyState(
+                        glyph = HealthGlyph.STEPS,
+                        title = stringResource(R.string.history_empty_title),
+                        description = stringResource(R.string.history_empty_desc),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                    )
                 }
             }
         } else {
-            itemsIndexed(records, key = { _, day -> day.epochDay }) { _, day ->
-                HistoryRow(day = day, today = today, settings = state.settings)
+            itemsIndexed(records, key = { _, day -> day.epochDay }) { index, day ->
+                HistoryRow(
+                    day = day,
+                    today = today,
+                    settings = state.settings,
+                    modifier = Modifier.staggeredAppear(index + 1, key = day.epochDay),
+                )
             }
         }
     }
@@ -125,6 +116,7 @@ private fun HistoryRow(
     day: DailySteps,
     today: LocalDate,
     settings: HealthSettings,
+    modifier: Modifier = Modifier,
 ) {
     val palette = HealthDesign.palette
     val colors = MaterialTheme.colorScheme
@@ -133,7 +125,7 @@ private fun HistoryRow(
     }
     val isToday = day.epochDay == today.toEpochDay()
 
-    HealthCard(contentPadding = 16.dp) {
+    HealthCard(modifier = modifier, contentPadding = 16.dp, shape = HealthRowShape) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -214,5 +206,19 @@ private fun HistoryRow(
                 softWrap = false,
             )
         }
+    }
+}
+
+/** 历史页首次加载骨架：三行 20dp 圆角卡片占位。 */
+@Composable
+private fun HistorySkeletonRow(modifier: Modifier = Modifier) {
+    HealthCard(modifier = modifier, contentPadding = 16.dp, shape = HealthRowShape) {
+        ShimmerBox(modifier = Modifier.width(88.dp).height(14.dp), shape = HealthPillShape)
+        Spacer(Modifier.height(10.dp))
+        ShimmerBox(modifier = Modifier.width(132.dp).height(26.dp), shape = RoundedCornerShape(8.dp))
+        Spacer(Modifier.height(14.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth().height(8.dp), shape = HealthPillShape)
+        Spacer(Modifier.height(10.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth(0.7f).height(11.dp), shape = HealthPillShape)
     }
 }
