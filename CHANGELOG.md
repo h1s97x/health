@@ -22,6 +22,10 @@ The format is based on Keep a Changelog.
 - Backup decoding now tolerates a leading UTF-8 BOM and rejects negative epoch day values or rows with extra fields as a whole.
 - History no longer lists future-dated records (for example those introduced by an imported backup), matching the statistics calculation.
 - Expanded JVM unit coverage from 63 to 84 tests across backup / state codecs, preferences store, metrics, step tracker, statistics, UI formatting and UI state mapping (boundaries, malformed input, clamping and defaults).
+- Saving body metrics in imperial mode no longer drifts the stored height by one centimetre when the height field was left untouched (for example 200 cm displayed as 79 in used to be written back as 201 cm); unchanged inputs keep the stored metric value, covered by `HealthUnits.heightCmFromInput` / `weightKgFromInput` unit tests.
+- Weekly goal calculation clamps extreme daily targets before multiplying by 7 so the goal and progress never overflow to a negative value.
+- A persisted sensor anchor with a negative epoch day is now treated as corrupt and rejected, rebuilding the baseline from the next reading.
+- Additional unit tests for imperial input parsing, weekly goal overflow clamping and negative anchor epoch days (85 tests in total).
 
 ### Changed
 
