@@ -81,7 +81,8 @@ object StepStatistics {
         val current = sumRange(usable, currentWeekStart.toEpochDay(), today.toEpochDay())
         val previous = sumRange(usable, previousWeekStart.toEpochDay(), currentWeekStart.minusDays(1).toEpochDay())
         val delta = current - previous
-        val weeklyGoal = dailyTargetSteps.coerceAtLeast(1) * DAYS_PER_WEEK
+        // 先按 7 的倍数上限截断，避免异常大的每日目标乘 7 溢出成负数。
+        val weeklyGoal = dailyTargetSteps.coerceIn(1, Int.MAX_VALUE / DAYS_PER_WEEK) * DAYS_PER_WEEK
         return WeekComparison(
             currentWeekSteps = current,
             previousWeekSteps = previous,

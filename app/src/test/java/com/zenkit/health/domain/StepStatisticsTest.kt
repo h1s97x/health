@@ -227,6 +227,13 @@ class StepStatisticsTest {
 
         val hugeMonth = StepStatistics.summarize(huge, today, StatsRange.MONTH)
         assertEquals(Int.MAX_VALUE, hugeMonth.totalSteps)
+
+        val hugeTarget = StepStatistics.compareWeeks(huge, today, dailyTargetSteps = Int.MAX_VALUE)
+        assertEquals((Int.MAX_VALUE / 7) * 7, hugeTarget.weeklyGoalSteps)
+        assertTrue(hugeTarget.weeklyGoalSteps > 0)
+        // 极端目标下累计值被截断到 Int.MAX_VALUE，仍高于截断后的周目标，完成度取 100%。
+        assertEquals(100, hugeTarget.goalPercent)
+        assertEquals(1f, hugeTarget.goalProgress)
     }
 
     @Test
