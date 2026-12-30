@@ -10,6 +10,7 @@
 - [x] 接入 ZenKit 应用图标 v2.1 `health` 正式图标（自适应图标 + 各密度兜底图 + 深色启动窗口主题）
 - [x] 单元测试（44 个）与 debug 构建验证，`aapt2` 校验包名、中文应用名、正式图标与权限（无 INTERNET）
 - [x] 补齐纯代码功能缺口：体重 BMI 参考、每周对比上周与周目标进度、公制 / 英制单位切换、本地备份导出 / 导入（系统文件选择器，离线）、减弱动画无障碍适配、Android 12+ 系统启动页
+- [x] 启动页接入 `androidx.core:core-splashscreen`：Android 12+ 系统启动页 + Android 8–11 兼容启动页，图标、背景与深浅色适配（纯代码，需真机验收，见 [docs/manual-verification.md](docs/manual-verification.md) 第 5 节）
 - [ ] 模拟器无计步传感器降级界面实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 2 节）
 - [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 1 节）
 
@@ -22,7 +23,7 @@
 - 累计原始值先转 `Long`，单次增量截断在 `Int` 范围内（`0..Int.MAX_VALUE`），极端情况下单日步数封顶于 `Int.MAX_VALUE`。
 - 距离与热量为估算值：步幅 ≈ 身高 × 0.415 米，热量 = 体重 × 公里 × 0.708，未考虑步频、坡度与个体差异，仅供参考，不能替代医疗或运动建议。
 - 默认公制（公里 / 千卡 / cm / kg），可在设置切换为英制（英里 / 千卡 / 英寸 / 磅）；数据内部始终按公制保存，切换只影响展示与输入，换算按四舍五入取整。
-- 启动页仅 Android 12+ 走系统 Splash Screen API（`values-v31/themes.xml`：窗口底色 + 图标），Android 8–11 仍只有冷启动窗口底色，不单独展示启动图标页。
+- 启动页由 `androidx.core:core-splashscreen` 1.2.0 统一处理：Android 12+ 使用系统 SplashScreen，Android 8–11 由库回填兼容启动页（`Theme.SplashScreen.IconBackground`，静态图标 + 圆形底色）；`values/themes.xml` 的 `Theme.ZenKitHealth.Starting` 配置启动背景 `@color/health_window_background`、图标 `@mipmap/ic_launcher_foreground` 与图标底色 `@color/health_splash_icon_background`，其中背景与图标底色在 `values-night/colors.xml` 均有深色值，原 `values-v31/themes.xml` 已移除，避免与库主题重复定义。冷启动深浅色跟随系统，应用内手动主题设置进入主界面后生效；启动页图标选择、12+ 与 8–11 的缩放 / 裁切观感尚未真机验收。
 - 减弱动画通过系统「动画时长比例 = 0」（无障碍移除动画 / 开发者选项）触发，自绘动效退化为静态；其余 Compose 动画由系统自动跟随该比例。该适配只经 JVM 单测与代码审查覆盖，未在真机 / 模拟器上做视觉验收；更大字号（字体缩放）下的布局检查同样需要真机 / 模拟器，尚未进行。
 - 本地备份为纯文本格式（`ZENKIT-HEALTH-BACKUP` v1：`SETTINGS=...` 一行 + 每天一行 `DAY=epochDay,steps,updatedAt`），导入时整体校验、任一行不合法即拒绝且不改动现有数据；不含计步基线锚点，导入后重启前的新增步数仍从当前基线继续累计。备份文件通过系统文件选择器保存或读取，未在真机上验证不同文件提供器的兼容性。
 - 模拟器（`sdk_gphone64_x86_64` API 36）经 `adb shell pm list features` 确认没有 `android.hardware.sensor.stepcounter` 特性，无法在模拟器上产生真实计步数据；无传感器时进入降级演示模式，步数保持为 0。
