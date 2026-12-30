@@ -734,6 +734,28 @@ class HealthViewModelTest {
         assertTrue(goalNotifier.calls.isEmpty())
     }
 
+    @Test
+    fun `failed write keeps persisted anchor so a later session recovers the delta once`() {
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(100f)
+        assertEquals(SensorAnchor(100, day), store.anchor)
+
+        repository.failAdd = true
+        sensor.emit(150f)
+        assertEquals(SensorAnchor(100, day), store.anchor)
+        assertTrue(goalNotifier.calls.isEmpty())
+
+        repository.failAdd = false
+        sensor = FakeStepSensor()
+        val retry = createViewModel()
+        retry.onAppForegrounded(hasPermission = true)
+        sensor.emit(150f)
+
+        assertEquals(50, retry.uiState.value.todaySteps)
+        assertEquals(SensorAnchor(150, day), store.anchor)
+    }
+
     private fun invokeOnCleared(viewModel: HealthViewModel) {
         val method = HealthViewModel::class.java.getDeclaredMethod("onCleared")
         method.isAccessible = true

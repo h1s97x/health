@@ -15,11 +15,13 @@ import com.zenkit.health.domain.ThemeMode
 import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.hardware.StepSensor
 import com.zenkit.health.notifications.GoalNotifier
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 
@@ -216,15 +218,21 @@ class HealthViewModel(
         val now = clock()
         val today = epochDayOf(now)
         val result = tracker.onRawValue(rawValue, today) ?: return
-        runCatching { store.saveAnchor(result.anchor) }
         if (_uiState.value.todayEpochDay != today) {
             _uiState.update { it.copy(todayEpochDay = today) }
         }
         if (result.deltaSteps > 0) {
             val target = _uiState.value.settings.targetSteps
             viewModelScope.launch {
-                val updated = runCatching { repository.addSteps(today, result.deltaSteps, now) }.getOrNull()
-                    ?: return@launch
+                // 基线必须与步数写入保持一致：先写库成功，再同步持久化基线；
+                // 用 NonCancellable 保证 Activity 退出 / ViewModel 清理时正在写的那一笔不会被半途取消
+                // （否则会出现基线已前移但步数未入库的漏计，或基线未前移导致的重复补记）。
+                val updated = withContext(NonCancellable) {
+                    val written = runCatching { repository.addSteps(today, result.deltaSteps, now) }.getOrNull()
+                        ?: return@withContext null
+                    runCatching { store.saveAnchor(result.anchor) }
+                    written
+                } ?: return@launch
                 // 只在「本次新增前低于目标、新增后达到或超过目标」时提醒；同一天同一目标只提醒一次，
                 // 调高目标后再次达成会按新的目标值重新提醒。
                 val before = updated.steps.toLong() - result.deltaSteps
@@ -232,6 +240,9 @@ class HealthViewModel(
                     runCatching { goalNotifier.notifyGoalReached(today, updated.steps, target) }
                 }
             }
+        } else {
+            // 仅基线变化（首次建立 / 跨天 / 同日重启归零）时没有步数需要写库，立即持久化。
+            runCatching { store.saveAnchor(result.anchor) }
         }
         when (result.event) {
             SensorBaselineEvent.REBOOT_RESET -> emitMessage(HealthMessage.REBOOT_RESET)
