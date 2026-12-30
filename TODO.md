@@ -36,6 +36,7 @@
 
 ## 模拟器核验记录
 
+- 目标达成通知轮次：新增 `GoalNotifier` / `AndroidGoalNotifier` 与首个通知渠道 `health_daily_goal`，ViewModel 检测跨目标并去重，声明 `POST_NOTIFICATIONS` 并在 Android 13+ 授予计步权限后顺带请求。`:app:testDebugUnitTest` 99 个单测全部通过（新增 3 个：跨过目标仅提醒一次且低于目标不提醒、调高目标后再次跨过新目标再提醒一次、已高于目标或写库失败不提醒），`:app:assembleDebug` 构建成功（APK 11,857,853 字节），`:app:ktlintCheck` 0 项告警，`aapt2 dump permissions` 确认权限为 `ACTIVITY_RECOGNITION` 与 `POST_NOTIFICATIONS`（无 `INTERNET`）；按要求未启动模拟器 / AVD，通知栏展示、渠道设置、权限弹窗与 Android 版本差异均未上机实测，未运行 `gradlew --stop`。统计页周 / 月汇总与柱状图及每日目标设置持久化此前已实现并有单测覆盖，本轮未改动。
 - 启动页 + 备份基线轮次：启动页接入 `androidx.core:core-splashscreen` 1.2.0（`Theme.ZenKitHealth.Starting`、`MainActivity.installSplashScreen()`、深色图标底色、移除 `values-v31/themes.xml`）；备份格式升级到 v2 并新增 `ANCHOR=` 计步基线行，导出带当前基线、导入写库成功后恢复基线、兼容 v1 旧备份并保留当前基线。`:app:testDebugUnitTest` 96 个单测全部通过（新增 4 个：备份 v2 无基线 / 带基线解码、导出无基线省略 `ANCHOR` 行、v1 旧备份导入保留基线；并扩展导出 / 导入 / 失败回滚用例覆盖基线），`:app:assembleDebug` 构建成功（APK 11,317,209 字节），`:app:ktlintCheck` 0 项告警；按要求未启动模拟器 / AVD，启动页视觉与备份基线真机路径均未上机实测，未运行 `gradlew --stop`。
 
 - 00:23–01:25 期间多次轮询 `F:/code/h1s97x/polish-shots/lock.sh emu-acquire`（含每 5 秒、每 1 秒与每 0.1 秒轮询，累计约 1 小时），锁始终被占用（owner 记录为 `manager-verify-78eef617` 等），未获得锁，因此未安装 APK、未截图、未做界面实测；`adb install` 与 `am start` 均未执行，避免干扰其他任务。
