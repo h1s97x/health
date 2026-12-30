@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-31
+
 ### Added
 
 - Home screen step widget (`widget/HealthWidgetProvider` + `WidgetFormatter` and `res/layout/widget_health_steps.xml`): shows today's steps, completion percentage and a goal progress bar (or 「今日目标已达成」 once reached), styled with dedicated light / dark widget colors; tapping opens `MainActivity` on the Today tab through an `openTodaySignal` passed from the widget intent. Refreshes via `updatePeriodMillis` (30 minutes) and whenever today's steps or the daily target change in-app (`HealthWidgetProvider.requestUpdate`), with no extra dependency or permission; `WidgetFormatter` percent / progress clamping is covered by unit tests.
