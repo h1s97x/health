@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.R
+import com.zenkit.health.domain.Achievement
+import com.zenkit.health.domain.AchievementProgress
 import com.zenkit.health.domain.GoalInsights
 import com.zenkit.health.domain.StatsRange
 import com.zenkit.health.domain.StatsSummary
@@ -78,6 +80,32 @@ private fun StatsRange.averageLabelRes(): Int = when (this) {
     StatsRange.DAY -> R.string.stats_average_day
     StatsRange.WEEK -> R.string.stats_average_week
     StatsRange.MONTH -> R.string.stats_average_month
+}
+
+private fun Achievement.titleRes(): Int = when (this) {
+    Achievement.FIRST_GOAL -> R.string.achievement_first_goal_title
+    Achievement.STREAK_3 -> R.string.achievement_streak_3_title
+    Achievement.STREAK_7 -> R.string.achievement_streak_7_title
+    Achievement.SINGLE_DAY_10K -> R.string.achievement_single_day_10k_title
+    Achievement.TOTAL_100_000 -> R.string.achievement_total_100k_title
+    Achievement.TRACKED_30_DAYS -> R.string.achievement_tracked_30_days_title
+}
+
+private fun Achievement.descriptionRes(): Int = when (this) {
+    Achievement.FIRST_GOAL -> R.string.achievement_first_goal_desc
+    Achievement.STREAK_3 -> R.string.achievement_streak_3_desc
+    Achievement.STREAK_7 -> R.string.achievement_streak_7_desc
+    Achievement.SINGLE_DAY_10K -> R.string.achievement_single_day_10k_desc
+    Achievement.TOTAL_100_000 -> R.string.achievement_total_100k_desc
+    Achievement.TRACKED_30_DAYS -> R.string.achievement_tracked_30_days_desc
+}
+
+private fun Achievement.glyph(): HealthGlyph = when (this) {
+    Achievement.FIRST_GOAL -> HealthGlyph.TARGET
+    Achievement.STREAK_3, Achievement.STREAK_7 -> HealthGlyph.FLAME
+    Achievement.SINGLE_DAY_10K -> HealthGlyph.STEPS
+    Achievement.TOTAL_100_000 -> HealthGlyph.ROUTE
+    Achievement.TRACKED_30_DAYS -> HealthGlyph.HISTORY
 }
 
 /** 统计页：日 / 周 / 月切换，总累计与均值/最高摘要，以及步数趋势柱状图（无数据时展示空状态）。 */
@@ -161,6 +189,114 @@ fun StatsScreen(state: HealthUiState) {
                 }
                 GoalInsightsCard(insights)
             }
+        }
+        item(key = "achievements") {
+            if (state.loaded) {
+                val achievements = remember(state.days, today, state.settings.targetSteps) {
+                    StepStatistics.achievements(state.days, today, state.settings.targetSteps)
+                }
+                AchievementsCard(achievements)
+            }
+        }
+    }
+}
+
+/** 成就徽章：基于已存每日记录与当前目标展示 6 个里程碑的解锁状态和进度。 */
+@Composable
+private fun AchievementsCard(achievements: List<AchievementProgress>) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    HealthCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.stats_achievements_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(
+                    R.string.stats_achievements_count,
+                    achievements.count { it.unlocked },
+                    achievements.size,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.mutedText,
+                maxLines = 1,
+            )
+        }
+        achievements.forEachIndexed { index, item ->
+            if (index > 0) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = palette.divider, thickness = 1.dp)
+            }
+            Spacer(Modifier.height(10.dp))
+            AchievementRow(item)
+        }
+    }
+}
+
+@Composable
+private fun AchievementRow(item: AchievementProgress) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(if (item.unlocked) palette.successContainer else palette.surfaceAlt),
+            contentAlignment = Alignment.Center,
+        ) {
+            HealthIcon(
+                glyph = item.achievement.glyph(),
+                modifier = Modifier.size(18.dp),
+                tint = if (item.unlocked) palette.successContent else palette.mutedText,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(item.achievement.titleRes()),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (item.unlocked) colors.onSurface else palette.mutedText,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(item.achievement.descriptionRes()),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedText,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        if (item.unlocked) {
+            Box(
+                modifier = Modifier
+                    .clip(HealthPillShape)
+                    .background(palette.successContainer)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_achievements_unlocked),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.successContent,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            Text(
+                text = stringResource(
+                    R.string.stats_achievements_progress,
+                    formatSteps(item.progress),
+                    formatSteps(item.target),
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = palette.mutedText,
+                maxLines = 1,
+            )
         }
     }
 }

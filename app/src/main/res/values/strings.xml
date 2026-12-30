@@ -119,6 +119,22 @@
     <string name="stats_insights_days_value">%1$d 天</string>
     <string name="stats_insights_rate_value">%1$d%%</string>
     <string name="stats_insights_summary">达标 %1$d 天 / 记录 %2$d 天 · 今天未达标前连续天数从昨天起算</string>
+    <string name="stats_achievements_title">成就徽章</string>
+    <string name="stats_achievements_count">已解锁 %1$d / %2$d</string>
+    <string name="stats_achievements_unlocked">已解锁</string>
+    <string name="stats_achievements_progress">%1$s / %2$s</string>
+    <string name="achievement_first_goal_title">首次达标</string>
+    <string name="achievement_first_goal_desc">任意一天达到当前每日目标</string>
+    <string name="achievement_streak_3_title">连续 3 天</string>
+    <string name="achievement_streak_3_desc">连续 3 天达到每日目标</string>
+    <string name="achievement_streak_7_title">连续 7 天</string>
+    <string name="achievement_streak_7_desc">连续 7 天达到每日目标</string>
+    <string name="achievement_single_day_10k_title">单日万步</string>
+    <string name="achievement_single_day_10k_desc">单日步数达到 10,000 步</string>
+    <string name="achievement_total_100k_title">累计十万步</string>
+    <string name="achievement_total_100k_desc">累计步数达到 100,000 步</string>
+    <string name="achievement_tracked_30_days_title">坚持 30 天</string>
+    <string name="achievement_tracked_30_days_desc">累计记录 30 天步数</string>
 
     <!-- 历史页 -->
     <string name="history_title">历史</string>

@@ -375,6 +375,76 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `achievements unlock milestones and report capped progress`() {
+        val day = today.toEpochDay()
+        val records = listOf(
+            DailySteps(day - 2, 8_000),
+            DailySteps(day - 1, 8_000),
+            DailySteps(day, 10_500),
+            DailySteps(day + 1, 50_000), // 未来日期不计入
+        )
+        val achievements = StepStatistics.achievements(records, today, dailyTargetSteps = 8_000).associateBy { it.achievement }
+        assertEquals(
+            listOf(
+                Achievement.FIRST_GOAL,
+                Achievement.STREAK_3,
+                Achievement.STREAK_7,
+                Achievement.SINGLE_DAY_10K,
+                Achievement.TOTAL_100_000,
+                Achievement.TRACKED_30_DAYS,
+            ),
+            achievements.keys.toList(),
+        )
+        assertTrue(achievements.getValue(Achievement.FIRST_GOAL).unlocked)
+        assertTrue(achievements.getValue(Achievement.STREAK_3).unlocked)
+        assertEquals(3, achievements.getValue(Achievement.STREAK_3).progress)
+        val streak7 = achievements.getValue(Achievement.STREAK_7)
+        assertFalse(streak7.unlocked)
+        assertEquals(3, streak7.progress)
+        assertEquals(7, streak7.target)
+        assertTrue(achievements.getValue(Achievement.SINGLE_DAY_10K).unlocked)
+        assertEquals(10_000, achievements.getValue(Achievement.SINGLE_DAY_10K).progress)
+        val total = achievements.getValue(Achievement.TOTAL_100_000)
+        assertFalse(total.unlocked)
+        assertEquals(26_500, total.progress)
+        assertEquals(100_000, total.target)
+        val tracked = achievements.getValue(Achievement.TRACKED_30_DAYS)
+        assertFalse(tracked.unlocked)
+        assertEquals(3, tracked.progress)
+        assertEquals(30, tracked.target)
+    }
+
+    @Test
+    fun `achievements handle empty extreme and target changes defensively`() {
+        val empty = StepStatistics.achievements(emptyList(), today, dailyTargetSteps = 8_000)
+        assertEquals(6, empty.size)
+        assertTrue(empty.none { it.unlocked })
+        assertTrue(empty.all { it.progress == 0 })
+
+        // 每日目标调高后，10,500 步不再算达标，首次达标与连续成就会回到未解锁。
+        val records = listOf(
+            DailySteps(today.toEpochDay(), 10_500),
+            DailySteps(Long.MAX_VALUE, 99_999),
+        )
+        val raised = StepStatistics.achievements(records, today, dailyTargetSteps = 20_000).associateBy { it.achievement }
+        assertFalse(raised.getValue(Achievement.FIRST_GOAL).unlocked)
+        assertFalse(raised.getValue(Achievement.STREAK_3).unlocked)
+        assertTrue(raised.getValue(Achievement.SINGLE_DAY_10K).unlocked)
+        assertEquals(1, raised.getValue(Achievement.TRACKED_30_DAYS).progress)
+
+        // 目标为 0 时按 1 处理，极端步数封顶在目标上限内不溢出。
+        val huge = StepStatistics.achievements(
+            listOf(DailySteps(today.toEpochDay(), Int.MAX_VALUE)),
+            today,
+            dailyTargetSteps = 0,
+        ).associateBy { it.achievement }
+        assertTrue(huge.getValue(Achievement.FIRST_GOAL).unlocked)
+        assertTrue(huge.getValue(Achievement.SINGLE_DAY_10K).unlocked)
+        assertTrue(huge.getValue(Achievement.TOTAL_100_000).unlocked)
+        assertEquals(100_000, huge.getValue(Achievement.TOTAL_100_000).progress)
+    }
+
+    @Test
     fun `weekday and month day labels cover every enum value`() {
         assertEquals(
             listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),

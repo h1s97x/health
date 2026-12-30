@@ -61,6 +61,24 @@ data class GoalInsights(
     val goalRatePercent: Int,
 )
 
+/** 可解锁的成就徽章，全部基于本机已存步数记录与当前每日目标聚合。 */
+enum class Achievement {
+    FIRST_GOAL,
+    STREAK_3,
+    STREAK_7,
+    SINGLE_DAY_10K,
+    TOTAL_100_000,
+    TRACKED_30_DAYS,
+}
+
+/** 单个成就的解锁状态与进度；[progress] 不会超过 [target]。 */
+data class AchievementProgress(
+    val achievement: Achievement,
+    val unlocked: Boolean,
+    val progress: Int,
+    val target: Int,
+)
+
 /** 按日 / 周 / 月聚合每日记录，供统计页柱状图与摘要使用。 */
 object StepStatistics {
     const val DAY_COUNT = 7
@@ -163,6 +181,44 @@ object StepStatistics {
             onTargetDays = onTargetDays,
             trackedDays = usable.size,
             goalRatePercent = if (usable.isEmpty()) 0 else Math.round(onTargetDays * 100.0 / usable.size).toInt(),
+        )
+    }
+
+    /**
+     * 成就徽章进度：只统计有步数（> 0）且日期不晚于今天的记录，目标值按至少 1 处理。
+     * 连续类与「首次达标」成就按当前每日目标计算；单日万步、累计步数与记录天数与目标无关。
+     */
+    fun achievements(
+        records: List<DailySteps>,
+        today: LocalDate,
+        dailyTargetSteps: Int,
+    ): List<AchievementProgress> {
+        val todayEpoch = today.toEpochDay()
+        val usable = records
+            .filter { it.steps > 0 && it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY && it.epochDay <= todayEpoch }
+            .associate { it.epochDay to it.steps }
+        val insights = insights(records, today, dailyTargetSteps)
+        val bestDaySteps = usable.values.maxOrNull() ?: 0
+        val totalSteps = usable.values
+            .fold(0L) { acc, steps -> acc + steps }
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+        fun status(achievement: Achievement, progress: Int, target: Int): AchievementProgress {
+            val clamped = progress.coerceIn(0, target)
+            return AchievementProgress(
+                achievement = achievement,
+                unlocked = clamped >= target,
+                progress = clamped,
+                target = target,
+            )
+        }
+        return listOf(
+            status(Achievement.FIRST_GOAL, insights.onTargetDays, 1),
+            status(Achievement.STREAK_3, insights.bestStreak, 3),
+            status(Achievement.STREAK_7, insights.bestStreak, 7),
+            status(Achievement.SINGLE_DAY_10K, bestDaySteps, 10_000),
+            status(Achievement.TOTAL_100_000, totalSteps, 100_000),
+            status(Achievement.TRACKED_30_DAYS, usable.size, 30),
         )
     }
 
