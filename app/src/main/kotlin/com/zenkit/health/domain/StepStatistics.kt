@@ -39,6 +39,12 @@ data class WeekComparison(
     val goalPercent: Int,
     /** 进度条用的完成比例，限定在 0..1。 */
     val goalProgress: Float,
+    /** 距离本周目标还差的步数；已达成时为 0。 */
+    val remainingSteps: Int,
+    /** 本周剩余可计步的自然日数（含今天，周一为 7、周日为 1）。 */
+    val remainingDays: Int,
+    /** 若要在本周内达成周目标，剩余天数里平均每天至少还需走的步数；已达成时为 0。 */
+    val requiredDailySteps: Int,
 )
 
 /** 基于已存记录聚合的每日目标洞察：连续达标天数与整体达标率。 */
@@ -100,6 +106,15 @@ object StepStatistics {
         val delta = current - previous
         // 先按 7 的倍数上限截断，避免异常大的每日目标乘 7 溢出成负数。
         val weeklyGoal = dailyTargetSteps.coerceIn(1, Int.MAX_VALUE / DAYS_PER_WEEK) * DAYS_PER_WEEK
+        val remainingSteps = (weeklyGoal - current).coerceAtLeast(0)
+        val remainingDays = DAYS_PER_WEEK - (today.dayOfWeek.value - 1)
+        val requiredDailySteps = if (remainingSteps == 0) {
+            0
+        } else {
+            ((remainingSteps.toLong() + remainingDays - 1) / remainingDays)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+        }
         return WeekComparison(
             currentWeekSteps = current,
             previousWeekSteps = previous,
@@ -108,6 +123,9 @@ object StepStatistics {
             weeklyGoalSteps = weeklyGoal,
             goalPercent = Math.round(current * 100.0 / weeklyGoal).toInt(),
             goalProgress = (current.toDouble() / weeklyGoal).coerceIn(0.0, 1.0).toFloat(),
+            remainingSteps = remainingSteps,
+            remainingDays = remainingDays,
+            requiredDailySteps = requiredDailySteps,
         )
     }
 

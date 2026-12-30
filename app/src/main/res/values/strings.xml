@@ -110,6 +110,8 @@
     <string name="stats_week_delta_flat">较上周持平</string>
     <string name="stats_week_no_previous">上周无记录</string>
     <string name="stats_week_goal">每周目标 %1$s 步 · 本周已完成 %2$d%%</string>
+    <string name="stats_week_catchup">还差 %1$s 步 · 剩余 %2$d 天（含今天）· 每天再走 %3$s 步可达标</string>
+    <string name="stats_week_catchup_done">本周目标已达成，继续保持</string>
     <string name="stats_insights_title">达标洞察</string>
     <string name="stats_insights_current">当前连续</string>
     <string name="stats_insights_best">最长连续</string>

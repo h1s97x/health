@@ -108,6 +108,67 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `week comparison reports catch up steps per remaining day including today`() {
+        // today 是周一：本周 3000 步，周目标 56,000，还差 53,000，剩余 7 天（含今天），每天需 7,572 步。
+        val monday = StepStatistics.compareWeeks(records, today, dailyTargetSteps = 8_000)
+        assertEquals(53_000, monday.remainingSteps)
+        assertEquals(7, monday.remainingDays)
+        assertEquals(7_572, monday.requiredDailySteps)
+
+        // 周日：本周累计 3000 步，周目标 7000，还差 4000，只剩今天，需 4000 步。
+        val sunday = LocalDate.of(2026, 12, 27)
+        val sundayRecords = listOf(
+            DailySteps(LocalDate.of(2026, 12, 21).toEpochDay(), 1_000),
+            DailySteps(LocalDate.of(2026, 12, 27).toEpochDay(), 2_000),
+        )
+        val onSunday = StepStatistics.compareWeeks(sundayRecords, sunday, dailyTargetSteps = 1_000)
+        assertEquals(4_000, onSunday.remainingSteps)
+        assertEquals(1, onSunday.remainingDays)
+        assertEquals(4_000, onSunday.requiredDailySteps)
+
+        // 周四：剩余 4 天，还差 10,000，向上取整为 2,500；已经达标时剩余与每日需求都为 0。
+        val thursday = LocalDate.of(2026, 12, 24)
+        val partial = StepStatistics.compareWeeks(
+            listOf(DailySteps(LocalDate.of(2026, 12, 24).toEpochDay(), 4_000)),
+            thursday,
+            dailyTargetSteps = 2_000,
+        )
+        assertEquals(10_000, partial.remainingSteps)
+        assertEquals(4, partial.remainingDays)
+        assertEquals(2_500, partial.requiredDailySteps)
+
+        val reached = StepStatistics.compareWeeks(
+            listOf(DailySteps(sunday.toEpochDay(), 9_000)),
+            sunday,
+            dailyTargetSteps = 1_000,
+        )
+        assertEquals(0, reached.remainingSteps)
+        assertEquals(1, reached.remainingDays)
+        assertEquals(0, reached.requiredDailySteps)
+    }
+
+    @Test
+    fun `week catch up suggestion clamps extreme remaining steps without overflow`() {
+        val huge = listOf(
+            DailySteps(today.toEpochDay(), Int.MAX_VALUE),
+            DailySteps(today.minusDays(1).toEpochDay(), Int.MAX_VALUE),
+        )
+        val comparison = StepStatistics.compareWeeks(huge, today, dailyTargetSteps = Int.MAX_VALUE)
+        assertEquals(0, comparison.remainingSteps)
+        assertEquals(0, comparison.requiredDailySteps)
+
+        // 目标截断后的周目标大于本周累计时，向上取整结果不能溢出为负数。
+        val small = StepStatistics.compareWeeks(
+            listOf(DailySteps(today.toEpochDay(), 1)),
+            today,
+            dailyTargetSteps = Int.MAX_VALUE,
+        )
+        assertEquals(comparison.weeklyGoalSteps - 1, small.remainingSteps)
+        assertEquals(((comparison.weeklyGoalSteps - 1).toLong() + 6) / 7, small.requiredDailySteps.toLong())
+        assertTrue(small.requiredDailySteps > 0)
+    }
+
+    @Test
     fun `week comparison handles missing previous week and exceeded weekly goal`() {
         val onlyCurrent = listOf(
             DailySteps(today.toEpochDay(), 10_000),

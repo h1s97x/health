@@ -409,6 +409,22 @@ private fun WeekCompareCard(comparison: WeekComparison) {
             style = MaterialTheme.typography.bodySmall,
             color = palette.mutedText,
         )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (comparison.remainingSteps == 0) {
+                stringResource(R.string.stats_week_catchup_done)
+            } else {
+                stringResource(
+                    R.string.stats_week_catchup,
+                    formatSteps(comparison.remainingSteps),
+                    comparison.remainingDays,
+                    formatSteps(comparison.requiredDailySteps),
+                )
+            },
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = if (comparison.remainingSteps == 0) palette.successContent else colors.primary,
+        )
     }
 }
 
