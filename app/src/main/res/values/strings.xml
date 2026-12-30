@@ -67,6 +67,12 @@
     <string name="message_backup_imported">备份已导入</string>
     <string name="message_backup_invalid">备份文件无法识别，未做任何改动</string>
 
+    <!-- 每日目标达成通知 -->
+    <string name="notification_channel_name">每日步数目标</string>
+    <string name="notification_channel_desc">今日步数达到每日目标时提醒一次</string>
+    <string name="notification_goal_title">今日目标已达成</string>
+    <string name="notification_goal_text">已走 %1$d 步，达成每日目标 %2$d 步</string>
+
     <!-- 统计页 -->
     <string name="stats_title">统计</string>
     <string name="stats_subtitle">按日、周、月查看步数趋势</string>
@@ -166,7 +172,7 @@
     <string name="settings_about_storage">数据存储</string>
     <string name="settings_about_storage_value">仅保存在本机（Room 数据库与系统偏好设置）</string>
     <string name="settings_about_permission">申请权限</string>
-    <string name="settings_about_permission_value">仅「身体活动」，用于读取计步传感器</string>
+    <string name="settings_about_permission_value">仅「身体活动」（读取计步）与「通知」（Android 13+ 目标达成提醒）</string>
     <string name="settings_about_network">网络权限</string>
     <string name="settings_about_network_value">未申请 INTERNET，完全离线运行</string>
     <string name="settings_privacy_title">隐私承诺</string>

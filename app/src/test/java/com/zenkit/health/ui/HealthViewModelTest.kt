@@ -10,6 +10,7 @@ import com.zenkit.health.domain.SensorAnchor
 import com.zenkit.health.domain.ThemeMode
 import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.hardware.StepSensor
+import com.zenkit.health.notifications.GoalNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +71,7 @@ class HealthViewModelTest {
 
         override suspend fun addSteps(epochDay: Long, deltaSteps: Int, updatedAt: Long): DailySteps {
             addCalls += Triple(epochDay, deltaSteps, updatedAt)
+            if (failAdd) throw IllegalStateException("add failed")
             val current = state.value.firstOrNull { it.epochDay == epochDay }
             val updated = DailySteps(
                 epochDay = epochDay,
@@ -83,6 +85,7 @@ class HealthViewModelTest {
 
         var replaceCalls = 0
         var failReplace = false
+        var failAdd = false
 
         override suspend fun replaceAll(days: List<DailySteps>) {
             replaceCalls++
@@ -113,6 +116,14 @@ class HealthViewModelTest {
         }
     }
 
+    private class FakeGoalNotifier : GoalNotifier {
+        val calls = mutableListOf<Triple<Long, Int, Int>>()
+
+        override fun notifyGoalReached(epochDay: Long, steps: Int, targetSteps: Int) {
+            calls += Triple(epochDay, steps, targetSteps)
+        }
+    }
+
     private val day = LocalDate.of(2026, 12, 29).toEpochDay()
     private val dayStartMillis = LocalDate.of(2026, 12, 29)
         .atStartOfDay(ZoneOffset.UTC)
@@ -123,6 +134,7 @@ class HealthViewModelTest {
     private lateinit var sensor: FakeStepSensor
     private lateinit var repository: FakeStepRepository
     private lateinit var store: FakeHealthStore
+    private lateinit var goalNotifier: FakeGoalNotifier
 
     @BeforeTest
     fun setUp() {
@@ -131,6 +143,7 @@ class HealthViewModelTest {
         sensor = FakeStepSensor()
         repository = FakeStepRepository()
         store = FakeHealthStore()
+        goalNotifier = FakeGoalNotifier()
     }
 
     @AfterTest
@@ -138,12 +151,13 @@ class HealthViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(): HealthViewModel = HealthViewModel(
+    private fun createViewModel(notifier: GoalNotifier = goalNotifier): HealthViewModel = HealthViewModel(
         sensor = sensor,
         repository = repository,
         store = store,
         clock = { now },
         zoneId = { ZoneOffset.UTC },
+        goalNotifier = notifier,
     )
 
     @Test
@@ -661,6 +675,63 @@ class HealthViewModelTest {
 
         invokeOnCleared(viewModel)
         assertEquals(1, sensor.stopCount)
+    }
+
+    @Test
+    fun `goal notification fires once when steps cross the target and not below it`() {
+        store.settings = HealthSettings(targetSteps = 1_000)
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(0f)
+        sensor.emit(500f)
+        assertTrue(goalNotifier.calls.isEmpty())
+        assertEquals(500, viewModel.uiState.value.todaySteps)
+
+        sensor.emit(1_000f)
+        assertEquals(listOf(Triple(day, 1_000, 1_000)), goalNotifier.calls)
+
+        sensor.emit(1_100f)
+        assertEquals(1, goalNotifier.calls.size)
+        assertEquals(1_100, viewModel.uiState.value.todaySteps)
+    }
+
+    @Test
+    fun `raising the target after reaching the old one notifies again on the new crossing`() {
+        store.settings = HealthSettings(targetSteps = 1_000)
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(0f)
+        sensor.emit(1_200f)
+        assertEquals(listOf(Triple(day, 1_200, 1_000)), goalNotifier.calls)
+
+        assertTrue(viewModel.setTargetSteps(2_000))
+        sensor.emit(1_500f)
+        assertEquals(1, goalNotifier.calls.size)
+        sensor.emit(2_100f)
+        assertEquals(
+            listOf(Triple(day, 1_200, 1_000), Triple(day, 2_100, 2_000)),
+            goalNotifier.calls,
+        )
+    }
+
+    @Test
+    fun `steps already above target do not notify and failed writes notify nothing`() {
+        repository = FakeStepRepository(listOf(DailySteps(day, 1_200)))
+        store.settings = HealthSettings(targetSteps = 1_000)
+        val viewModel = createViewModel()
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(100f)
+        sensor.emit(150f)
+        assertTrue(goalNotifier.calls.isEmpty())
+        assertEquals(1_250, viewModel.uiState.value.todaySteps)
+
+        repository = FakeStepRepository(listOf(DailySteps(day, 900)))
+        repository.failAdd = true
+        val failing = createViewModel()
+        failing.onAppForegrounded(hasPermission = true)
+        sensor.emit(100f)
+        sensor.emit(300f)
+        assertTrue(goalNotifier.calls.isEmpty())
     }
 
     private fun invokeOnCleared(viewModel: HealthViewModel) {

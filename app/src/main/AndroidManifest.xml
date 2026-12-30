@@ -3,6 +3,8 @@
 
     <!-- 仅用于 Android 10+ 读取硬件计步传感器；本应用不声明 INTERNET 权限 -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Android 13+ 发送「每日目标达成」通知所需的运行时权限；拒绝不影响计步与统计 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"

@@ -29,7 +29,13 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         viewModel.onPermissionResult(granted)
+        if (granted) requestNotificationPermissionIfNeeded()
     }
+
+    // Android 13+ 通知权限：在用户授予计步权限后顺带请求一次，结果不阻塞计步，拒绝时仅不发送达成通知。
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ -> }
 
     // 导出 / 导入本地备份：经由系统文件选择器，不申请存储权限，不联网。
     private val exportBackupLauncher = registerForActivityResult(
@@ -91,6 +97,12 @@ class MainActivity : ComponentActivity() {
         } else {
             viewModel.onPermissionResult(true)
         }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 
     private fun requestExportBackup() {

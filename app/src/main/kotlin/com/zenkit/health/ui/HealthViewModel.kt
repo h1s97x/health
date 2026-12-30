@@ -14,6 +14,7 @@ import com.zenkit.health.domain.StepCounterTracker
 import com.zenkit.health.domain.ThemeMode
 import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.hardware.StepSensor
+import com.zenkit.health.notifications.GoalNotifier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,9 +33,11 @@ class HealthViewModel(
     private val store: HealthStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zoneId: () -> ZoneId = ZoneId::systemDefault,
+    private val goalNotifier: GoalNotifier = GoalNotifier.NONE,
 ) : ViewModel() {
 
     private val tracker = StepCounterTracker(store.loadAnchor())
+    private val notifiedGoals = mutableSetOf<Pair<Long, Int>>()
     private var foreground = false
     private var permissionGranted = false
     private var permissionDenied = false
@@ -155,6 +158,7 @@ class HealthViewModel(
                         tracker.restore(anchor)
                     }
                 }
+                notifiedGoals.clear()
                 emitMessage(HealthMessage.BACKUP_IMPORTED)
             } else {
                 emitMessage(HealthMessage.BACKUP_INVALID)
@@ -217,8 +221,16 @@ class HealthViewModel(
             _uiState.update { it.copy(todayEpochDay = today) }
         }
         if (result.deltaSteps > 0) {
+            val target = _uiState.value.settings.targetSteps
             viewModelScope.launch {
-                repository.addSteps(today, result.deltaSteps, now)
+                val updated = runCatching { repository.addSteps(today, result.deltaSteps, now) }.getOrNull()
+                    ?: return@launch
+                // 只在「本次新增前低于目标、新增后达到或超过目标」时提醒；同一天同一目标只提醒一次，
+                // 调高目标后再次达成会按新的目标值重新提醒。
+                val before = updated.steps.toLong() - result.deltaSteps
+                if (before < target && updated.steps >= target && notifiedGoals.add(today to target)) {
+                    runCatching { goalNotifier.notifyGoalReached(today, updated.steps, target) }
+                }
             }
         }
         when (result.event) {
@@ -257,6 +269,7 @@ class HealthViewModel(
                     sensor = container.stepSensor,
                     repository = container.stepRepository,
                     store = container.healthStore,
+                    goalNotifier = container.goalNotifier,
                 )
             }
         }
