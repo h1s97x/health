@@ -445,6 +445,50 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `target recommendation uses recent tracked days rounded to nearest 500`() {
+        val day = today.toEpochDay()
+        val records = listOf(
+            DailySteps(day, 6_000),
+            DailySteps(day - 13, 8_000), // 窗口最早一天（含）
+            DailySteps(day - 14, 100_000), // 窗口外，不计入
+            DailySteps(day - 5, 10_000),
+            DailySteps(day - 4, 0), // 无步数记录不计入
+            DailySteps(day + 1, 9_999), // 未来日期不计入
+        )
+        val recommendation = StepStatistics.recommendTarget(records, today)
+        assertEquals(TargetRecommendation(suggestedSteps = 8_000, averageSteps = 8_000, sampleDays = 3), recommendation)
+
+        // 7,260 四舍五入到 500 的倍数应为 7,500；7,240 应为 7,000。
+        val high = listOf(day - 2, day - 1, day).map { DailySteps(it, 7_260) }
+        assertEquals(7_500, StepStatistics.recommendTarget(high, today)?.suggestedSteps)
+        val low = listOf(day - 2, day - 1, day).map { DailySteps(it, 7_240) }
+        assertEquals(7_000, StepStatistics.recommendTarget(low, today)?.suggestedSteps)
+    }
+
+    @Test
+    fun `target recommendation needs three tracked days and clamps extremes`() {
+        val day = today.toEpochDay()
+        assertNull(StepStatistics.recommendTarget(emptyList(), today))
+        // 同一日期去重后仍只有 2 天记录，不生成推荐。
+        val duplicated = listOf(
+            DailySteps(day, 8_000),
+            DailySteps(day, 8_000),
+            DailySteps(day, 8_000),
+            DailySteps(day - 1, 8_000),
+        )
+        assertNull(StepStatistics.recommendTarget(duplicated, today))
+
+        // 日均低于下限时钳到 1,000；极高值不会溢出并钳到 100,000。
+        val low = listOf(day - 2, day - 1, day).map { DailySteps(it, 200) }
+        assertEquals(1_000, StepStatistics.recommendTarget(low, today)?.suggestedSteps)
+        val high = listOf(day - 2, day - 1, day).map { DailySteps(it, Int.MAX_VALUE) }
+        val clampedHigh = StepStatistics.recommendTarget(high, today)
+        assertEquals(100_000, clampedHigh?.suggestedSteps)
+        assertEquals(Int.MAX_VALUE, clampedHigh?.averageSteps)
+        assertEquals(3, clampedHigh?.sampleDays)
+    }
+
+    @Test
     fun `weekday and month day labels cover every enum value`() {
         assertEquals(
             listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),

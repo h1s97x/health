@@ -154,6 +154,8 @@
     <string name="settings_goal_desc">建议每天 6,000–10,000 步；也可以在下方自定义 1,000–100,000 步之间的目标。</string>
     <string name="settings_goal_custom_label">自定义目标（步）</string>
     <string name="settings_goal_save">保存目标</string>
+    <string name="settings_goal_recommend_desc">近 %1$d 个记录日日均 %2$s 步，建议目标 %3$s 步</string>
+    <string name="settings_goal_recommend_apply">采用推荐目标</string>
     <string name="settings_goal_error">请输入 1,000–100,000 之间的整数</string>
 
     <string name="settings_section_body">身体数据</string>

@@ -79,12 +79,25 @@ data class AchievementProgress(
     val target: Int,
 )
 
+/** 基于近期记录推算的每日目标建议。 */
+data class TargetRecommendation(
+    /** 四舍五入到 500 步并限制在 1,000–100,000 步后的建议目标。 */
+    val suggestedSteps: Int,
+    /** 窗口内记录日的日均步数（四舍五入）。 */
+    val averageSteps: Int,
+    /** 参与统计的记录天数。 */
+    val sampleDays: Int,
+)
+
 /** 按日 / 周 / 月聚合每日记录，供统计页柱状图与摘要使用。 */
 object StepStatistics {
     const val DAY_COUNT = 7
     const val WEEK_COUNT = 6
     const val MONTH_COUNT = 6
     const val DAYS_PER_WEEK = 7
+    const val RECOMMENDATION_WINDOW_DAYS = 14
+    const val RECOMMENDATION_MIN_DAYS = 3
+    const val RECOMMENDATION_ROUND_STEP = 500
 
     /** LocalDate 支持的最大 epochDay；超出会让日期换算抛异常，聚合与列表统一过滤掉这类异常记录。 */
     val MAX_SUPPORTED_EPOCH_DAY: Long = LocalDate.MAX.toEpochDay()
@@ -181,6 +194,36 @@ object StepStatistics {
             onTargetDays = onTargetDays,
             trackedDays = usable.size,
             goalRatePercent = if (usable.isEmpty()) 0 else Math.round(onTargetDays * 100.0 / usable.size).toInt(),
+        )
+    }
+
+    /**
+     * 按最近 [RECOMMENDATION_WINDOW_DAYS] 天（含今天）内有步数的记录推算每日目标：
+     * 记录天数不足 [RECOMMENDATION_MIN_DAYS] 时返回 null；否则取日均步数四舍五入到最近的 500 步，
+     * 并限制在 [HealthRules.MIN_TARGET_STEPS]–[HealthRules.MAX_TARGET_STEPS] 之间。
+     */
+    fun recommendTarget(records: List<DailySteps>, today: LocalDate): TargetRecommendation? {
+        val todayEpoch = today.toEpochDay()
+        val startEpoch = todayEpoch - (RECOMMENDATION_WINDOW_DAYS - 1)
+        val recent = records
+            .filter {
+                it.steps > 0 &&
+                    it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY &&
+                    it.epochDay in startEpoch..todayEpoch
+            }
+            .associate { it.epochDay to it.steps }
+        if (recent.size < RECOMMENDATION_MIN_DAYS) return null
+        val sum = recent.values.fold(0L) { acc, steps -> acc + steps }
+        val average = ((sum + recent.size / 2) / recent.size)
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+        val suggested = ((average.toLong() + RECOMMENDATION_ROUND_STEP / 2) / RECOMMENDATION_ROUND_STEP * RECOMMENDATION_ROUND_STEP)
+            .coerceIn(HealthRules.MIN_TARGET_STEPS.toLong(), HealthRules.MAX_TARGET_STEPS.toLong())
+            .toInt()
+        return TargetRecommendation(
+            suggestedSteps = suggested,
+            averageSteps = average,
+            sampleDays = recent.size,
         )
     }
 

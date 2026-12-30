@@ -47,6 +47,7 @@ import com.zenkit.health.domain.BmiCategory
 import com.zenkit.health.domain.HealthMetrics
 import com.zenkit.health.domain.HealthRules
 import com.zenkit.health.domain.HealthUnits
+import com.zenkit.health.domain.StepStatistics
 import com.zenkit.health.domain.ThemeMode
 import com.zenkit.health.domain.UnitSystem
 import com.zenkit.health.ui.HealthUiState
@@ -66,6 +67,7 @@ import com.zenkit.health.ui.formatStride
 import com.zenkit.health.ui.staggeredAppear
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthSmallShape
+import java.time.LocalDate
 
 private const val SETTINGS_STAGGER_ITEMS = 16
 
@@ -127,6 +129,16 @@ fun SettingsScreen(
 
     val previewHeight = validHeightCm ?: settings.heightCm
     val previewWeight = validWeightKg ?: settings.weightKg
+
+    // 按最近 14 天有记录的日期推算目标建议；与当前目标相同或样本不足时不展示。
+    val recommendation = remember(state.loaded, state.days, state.todayEpochDay, settings.targetSteps) {
+        if (!state.loaded) {
+            null
+        } else {
+            StepStatistics.recommendTarget(state.days, LocalDate.ofEpochDay(state.todayEpochDay))
+                ?.takeIf { it.suggestedSteps != settings.targetSteps }
+        }
+    }
 
     val themeModes = ThemeMode.entries
     val themeLabels = themeModes.map { stringResource(it.labelRes()) }
@@ -241,6 +253,39 @@ fun SettingsScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { saveTarget() }),
                 )
+                if (recommendation != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(HealthSmallShape)
+                            .background(palette.surfaceAlt)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Column {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_goal_recommend_desc,
+                                    recommendation.sampleDays,
+                                    formatSteps(recommendation.averageSteps),
+                                    formatSteps(recommendation.suggestedSteps),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.mutedText,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            SecondaryButton(
+                                text = stringResource(R.string.settings_goal_recommend_apply),
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onTargetSave(recommendation.suggestedSteps)
+                                },
+                                icon = HealthGlyph.TARGET,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 PrimaryButton(
                     text = stringResource(R.string.settings_goal_save),
