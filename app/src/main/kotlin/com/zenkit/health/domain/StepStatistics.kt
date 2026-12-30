@@ -41,6 +41,20 @@ data class WeekComparison(
     val goalProgress: Float,
 )
 
+/** 基于已存记录聚合的每日目标洞察：连续达标天数与整体达标率。 */
+data class GoalInsights(
+    /** 截至今天（今天尚未达标时从昨天起算）的连续达标天数。 */
+    val currentStreak: Int,
+    /** 历史最长连续达标天数。 */
+    val bestStreak: Int,
+    /** 有步数记录且达到每日目标的天数。 */
+    val onTargetDays: Int,
+    /** 有步数记录（步数 > 0 且日期不晚于今天）的天数。 */
+    val trackedDays: Int,
+    /** 达标天数占已记录天数的百分比（四舍五入，0–100）。 */
+    val goalRatePercent: Int,
+)
+
 /** 按日 / 周 / 月聚合每日记录，供统计页柱状图与摘要使用。 */
 object StepStatistics {
     const val DAY_COUNT = 7
@@ -94,6 +108,43 @@ object StepStatistics {
             weeklyGoalSteps = weeklyGoal,
             goalPercent = Math.round(current * 100.0 / weeklyGoal).toInt(),
             goalProgress = (current.toDouble() / weeklyGoal).coerceIn(0.0, 1.0).toFloat(),
+        )
+    }
+
+    /**
+     * 每日目标洞察：只统计有步数（> 0）且日期不晚于今天的记录；目标值按至少 1 处理，避免除零。
+     * 当前连续天数在今天尚未达标时从昨天往前数，避免进行中的一天提前中断已有连击；
+     * 历史最长连续天数按自然日连续计算，缺记录或未达标都会中断。
+     */
+    fun insights(records: List<DailySteps>, today: LocalDate, dailyTargetSteps: Int): GoalInsights {
+        val target = dailyTargetSteps.coerceAtLeast(1)
+        val todayEpoch = today.toEpochDay()
+        val usable = records
+            .filter { it.steps > 0 && it.epochDay in 0L..MAX_SUPPORTED_EPOCH_DAY && it.epochDay <= todayEpoch }
+            .associate { it.epochDay to it.steps }
+        val reachedDays = usable.filterValues { it >= target }.keys.sorted()
+        var bestStreak = 0
+        var running = 0
+        var previousDay: Long? = null
+        reachedDays.forEach { day ->
+            val prev = previousDay
+            running = if (prev != null && day == prev + 1L) running + 1 else 1
+            if (running > bestStreak) bestStreak = running
+            previousDay = day
+        }
+        var currentStreak = 0
+        var cursor = if ((usable[todayEpoch] ?: 0) >= target) todayEpoch else todayEpoch - 1
+        while ((usable[cursor] ?: 0) >= target) {
+            currentStreak++
+            cursor--
+        }
+        val onTargetDays = reachedDays.size
+        return GoalInsights(
+            currentStreak = currentStreak,
+            bestStreak = bestStreak,
+            onTargetDays = onTargetDays,
+            trackedDays = usable.size,
+            goalRatePercent = if (usable.isEmpty()) 0 else Math.round(onTargetDays * 100.0 / usable.size).toInt(),
         )
     }
 

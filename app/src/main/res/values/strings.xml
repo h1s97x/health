@@ -110,6 +110,13 @@
     <string name="stats_week_delta_flat">较上周持平</string>
     <string name="stats_week_no_previous">上周无记录</string>
     <string name="stats_week_goal">每周目标 %1$s 步 · 本周已完成 %2$d%%</string>
+    <string name="stats_insights_title">达标洞察</string>
+    <string name="stats_insights_current">当前连续</string>
+    <string name="stats_insights_best">最长连续</string>
+    <string name="stats_insights_rate">达标率</string>
+    <string name="stats_insights_days_value">%1$d 天</string>
+    <string name="stats_insights_rate_value">%1$d%%</string>
+    <string name="stats_insights_summary">达标 %1$d 天 / 记录 %2$d 天 · 今天未达标前连续天数从昨天起算</string>
 
     <!-- 历史页 -->
     <string name="history_title">历史</string>

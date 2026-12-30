@@ -257,6 +257,63 @@ class StepStatisticsTest {
     }
 
     @Test
+    fun `insights computes current streak best streak and goal rate`() {
+        val day = today.toEpochDay()
+        val records = listOf(
+            DailySteps(day - 5, 10_000),
+            DailySteps(day - 4, 9_000),
+            DailySteps(day - 3, 4_000),
+            DailySteps(day - 2, 8_000),
+            DailySteps(day - 1, 8_500),
+            DailySteps(day, 3_000),
+            DailySteps(day + 1, 20_000),
+            DailySteps(day - 10, 0),
+        )
+        val insights = StepStatistics.insights(records, today, dailyTargetSteps = 8_000)
+        assertEquals(2, insights.currentStreak)
+        assertEquals(2, insights.bestStreak)
+        assertEquals(4, insights.onTargetDays)
+        assertEquals(6, insights.trackedDays)
+        assertEquals(67, insights.goalRatePercent)
+
+        val reachedToday = StepStatistics.insights(
+            records.filterNot { it.epochDay == day } + DailySteps(day, 8_000),
+            today,
+            dailyTargetSteps = 8_000,
+        )
+        assertEquals(3, reachedToday.currentStreak)
+        assertEquals(3, reachedToday.bestStreak)
+        assertEquals(5, reachedToday.onTargetDays)
+        assertEquals(83, reachedToday.goalRatePercent)
+    }
+
+    @Test
+    fun `insights keeps streak alive before today is reached and handles empty or extreme input`() {
+        val day = today.toEpochDay()
+        val yesterdayOnly = listOf(
+            DailySteps(day - 2, 8_000),
+            DailySteps(day - 1, 8_000),
+        )
+        val ongoing = StepStatistics.insights(yesterdayOnly, today, dailyTargetSteps = 8_000)
+        assertEquals(2, ongoing.currentStreak)
+        assertEquals(2, ongoing.bestStreak)
+        assertEquals(100, ongoing.goalRatePercent)
+
+        val empty = StepStatistics.insights(emptyList(), today, dailyTargetSteps = 8_000)
+        assertEquals(GoalInsights(0, 0, 0, 0, 0), empty)
+
+        val weird = listOf(
+            DailySteps(Long.MAX_VALUE, 20_000),
+            DailySteps(day, 5_000),
+        )
+        val clampedTarget = StepStatistics.insights(weird, today, dailyTargetSteps = 0)
+        assertEquals(1, clampedTarget.trackedDays)
+        assertEquals(1, clampedTarget.onTargetDays)
+        assertEquals(1, clampedTarget.currentStreak)
+        assertEquals(100, clampedTarget.goalRatePercent)
+    }
+
+    @Test
     fun `weekday and month day labels cover every enum value`() {
         assertEquals(
             listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),

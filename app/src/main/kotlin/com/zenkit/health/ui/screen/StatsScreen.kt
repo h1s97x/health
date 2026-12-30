@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zenkit.health.R
+import com.zenkit.health.domain.GoalInsights
 import com.zenkit.health.domain.StatsRange
 import com.zenkit.health.domain.StatsSummary
 import com.zenkit.health.domain.StepStatistics
@@ -153,6 +154,83 @@ fun StatsScreen(state: HealthUiState) {
                 }
             }
         }
+        item(key = "insights") {
+            if (state.loaded) {
+                val insights = remember(state.days, today, state.settings.targetSteps) {
+                    StepStatistics.insights(state.days, today, state.settings.targetSteps)
+                }
+                GoalInsightsCard(insights)
+            }
+        }
+    }
+}
+
+/** 每日目标洞察：当前连续达标、最长连续达标与整体达标率（基于已存每日步数聚合）。 */
+@Composable
+private fun GoalInsightsCard(insights: GoalInsights) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    HealthCard {
+        Text(
+            text = stringResource(R.string.stats_insights_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            InsightMetric(
+                label = stringResource(R.string.stats_insights_current),
+                value = stringResource(R.string.stats_insights_days_value, insights.currentStreak),
+                modifier = Modifier.weight(1f),
+            )
+            InsightMetric(
+                label = stringResource(R.string.stats_insights_best),
+                value = stringResource(R.string.stats_insights_days_value, insights.bestStreak),
+                modifier = Modifier.weight(1f),
+            )
+            InsightMetric(
+                label = stringResource(R.string.stats_insights_rate),
+                value = stringResource(R.string.stats_insights_rate_value, insights.goalRatePercent),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        MiniProgressBar(
+            progress = insights.goalRatePercent / 100f,
+            tint = if (insights.goalRatePercent >= 100) palette.goalEnd else colors.primary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(
+                R.string.stats_insights_summary,
+                insights.onTargetDays,
+                insights.trackedDays,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.mutedText,
+        )
+    }
+}
+
+@Composable
+private fun InsightMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    val palette = HealthDesign.palette
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.mutedText,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+            maxLines = 1,
+        )
     }
 }
 
