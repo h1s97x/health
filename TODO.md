@@ -12,6 +12,7 @@
 - [x] 补齐纯代码功能缺口：体重 BMI 参考、每周对比上周与周目标进度、公制 / 英制单位切换、本地备份导出 / 导入（系统文件选择器，离线）、减弱动画无障碍适配、Android 12+ 系统启动页
 - [x] 启动页接入 `androidx.core:core-splashscreen`：Android 12+ 系统启动页 + Android 8–11 兼容启动页，图标、背景与深浅色适配（纯代码，需真机验收，见 [docs/manual-verification.md](docs/manual-verification.md) 第 5 节）
 - [x] 备份与恢复包含计步基线：备份格式升级到 v2，新增可选 `ANCHOR=1|epochDay|lastRawSteps` 行，兼容读取 v1 旧备份；导入成功后恢复基线，写库失败时设置、步数与基线均保持不变（纯代码，需真机验收，见 [docs/manual-verification.md](docs/manual-verification.md) 第 6 节）
+- [x] 每日目标达成通知：新增 `GoalNotifier` / `AndroidGoalNotifier`（应用首个通知渠道 `health_daily_goal`、单色小图标、点击打开今日页），ViewModel 在 `addSteps` 成功后检测步数跨过目标并按「日期 + 目标」去重提醒，调高目标再次达成可重新提醒，备份导入后清空去重；声明 `POST_NOTIFICATIONS` 并在授予计步权限后于 Android 13+ 顺带请求（纯代码，需真机验收，见 [docs/manual-verification.md](docs/manual-verification.md) 第 8 节）
 - [ ] 模拟器无计步传感器降级界面实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 2 节）
 - [ ] 有计步传感器真机上的实时计步、开机归零、跨天与权限流程实测（步骤见 [docs/manual-verification.md](docs/manual-verification.md) 第 1 节）
 
@@ -27,6 +28,7 @@
 - 启动页由 `androidx.core:core-splashscreen` 1.2.0 统一处理：Android 12+ 使用系统 SplashScreen，Android 8–11 由库回填兼容启动页（`Theme.SplashScreen.IconBackground`，静态图标 + 圆形底色）；`values/themes.xml` 的 `Theme.ZenKitHealth.Starting` 配置启动背景 `@color/health_window_background`、图标 `@mipmap/ic_launcher_foreground` 与图标底色 `@color/health_splash_icon_background`，其中背景与图标底色在 `values-night/colors.xml` 均有深色值，原 `values-v31/themes.xml` 已移除，避免与库主题重复定义。冷启动深浅色跟随系统，应用内手动主题设置进入主界面后生效；启动页图标选择、12+ 与 8–11 的缩放 / 裁切观感尚未真机验收。
 - 减弱动画通过系统「动画时长比例 = 0」（无障碍移除动画 / 开发者选项）触发，自绘动效退化为静态；其余 Compose 动画由系统自动跟随该比例。该适配只经 JVM 单测与代码审查覆盖，未在真机 / 模拟器上做视觉验收；更大字号（字体缩放）下的布局检查同样需要真机 / 模拟器，尚未进行。
 - 本地备份为纯文本格式（`ZENKIT-HEALTH-BACKUP` v2：`SETTINGS=...` 一行 + 可选 `ANCHOR=1|epochDay|lastRawSteps` 基线行 + 每天一行 `DAY=epochDay,steps,updatedAt`），导入时整体校验、任一行不合法即拒绝且不改动现有数据；仍兼容读取 v1 旧备份（无 `ANCHOR` 行，导入时保留当前基线）。计步基线是设备开机累计原始值，与硬件相关：同设备同日导入后按基线差值继续累计；跨天导入会在下一次读数按跨天规则重建基线；换机当天导入时若新设备累计值大于旧基线会被当作同日增量、小于旧基线则按重启重置处理，历史每日步数记录不受影响，但当天基线需真机验证。备份文件通过系统文件选择器保存或读取，未在真机上验证不同文件提供器的兼容性。
+- 目标达成通知只在前台计步过程中、步数实际跨过目标时发送：应用退到后台不采集步数，后台期间达成目标要等回到前台补齐增量后才提醒；通知权限（Android 13+ `POST_NOTIFICATIONS`）未授予或系统关闭通知渠道时不发送，仅影响通知、不影响计步；去重集合保存在 ViewModel 内存中（同一天同一目标只提醒一次），进程重启后因已存步数不低于目标不会再跨过、不会重复提醒，调高目标后再次达成会按新目标重新提醒；导入备份后清空去重集合。应用此前没有任何通知渠道，本轮新建了首个渠道 `health_daily_goal`（默认重要级别），通知栏实际展示、渠道设置与权限弹窗均未经真机验收。
 - 模拟器（`sdk_gphone64_x86_64` API 36）经 `adb shell pm list features` 确认没有 `android.hardware.sensor.stepcounter` 特性，无法在模拟器上产生真实计步数据；无传感器时进入降级演示模式，步数保持为 0。
 - 本次未能在模拟器上实测界面：共享模拟器 `emulator-5554` 的锁（`F:/code/h1s97x/.locks/emulator`）自 00:23 起被其他 ZenKit 应用的验证任务持续占用（期间前台在 `com.zenkit.video` → `com.zenkit.keyboard` → `com.zenkit.manager` 间切换），到 01:25 仍未释放；按锁协议未绕过占用，也未新建 AVD。降级提示页、四页界面、主题切换与输入校验的界面表现仅经编译与 JVM 单测覆盖，需在空闲模拟器或真机上补验。
 - 统计与历史的有数据界面（柱状图、历史列表、达标徽标）无法由无传感器模拟器自然产生，也未做本地数据注入验证；真机实时计步与传感器事件路径仅由 JVM 单测与代码审查覆盖，尚未在带计步传感器的真机上实测。
@@ -53,6 +55,7 @@
 
 - 启动页（见验收清单第 5 节）：Android 12+ 与 Android 8–11 冷启动各验证一次，检查品牌图标居中无裁切、浅色 / 深色下启动背景与图标底色分别切换为 `#E3E4E6` / `#1E1E20` 与 `#DB3C67` / `#B93259`、无白闪；同时确认应用内手动深色但系统浅色时冷启动按系统浅色展示（已知限制）。
 - 备份基线（见验收清单第 6 节）：真机产生基线后导出备份，确认包含 `VERSION=2` 与 `ANCHOR=1|epochDay|lastRawSteps`；同设备同日导入后继续走动按基线差值累计；无基线的 v1 旧备份导入保留当前基线；有条件时验证换机 / 重启后的基线表现并记录。
+- 每日目标达成通知（见验收清单第 8 节）：Android 13+ 授权计步后弹通知权限请求，允许 / 拒绝两条路径都不影响计步；前台走动跨过目标收到一次「今日目标已达成」通知（含当前步数与目标步数），点击打开今日页；同日继续走动不重复；调高目标后再次跨过新目标再提醒一次；系统设置中可见并单独关闭「每日步数目标」通知渠道；Android 13 以下直接收通知不弹权限框。同时确认统计页周 / 月汇总与柱状图在真机真实数据下正常（原有功能，见第 3 节）。
 
 ## 后续可做
 
