@@ -73,6 +73,17 @@
     <string name="notification_goal_title">今日目标已达成</string>
     <string name="notification_goal_text">已走 %1$d 步，达成每日目标 %2$d 步</string>
 
+    <!-- 桌面小组件 -->
+    <string name="widget_label">今日步数</string>
+    <string name="widget_description">在主屏幕显示今日步数与每日目标进度，点击打开今日页</string>
+    <string name="widget_title">今日步数</string>
+    <string name="widget_steps_placeholder">0</string>
+    <string name="widget_percent_placeholder">0%</string>
+    <string name="widget_goal_placeholder">目标 8,000 步</string>
+    <string name="widget_percent">%1$d%%</string>
+    <string name="widget_goal">目标 %1$s 步</string>
+    <string name="widget_goal_reached">今日目标已达成</string>
+
     <!-- 统计页 -->
     <string name="stats_title">统计</string>
     <string name="stats_subtitle">按日、周、月查看步数趋势</string>

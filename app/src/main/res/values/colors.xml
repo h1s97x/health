@@ -4,4 +4,11 @@
     <color name="health_window_background">#E3E4E6</color>
     <!-- Android 12+ 启动页图标底色，与启动图标背景一致 -->
     <color name="health_splash_icon_background">#DB3C67</color>
+    <!-- 桌面小组件配色 -->
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_border">#E2E3E5</color>
+    <color name="widget_text_primary">#1C1C1E</color>
+    <color name="widget_text_secondary">#6B6B70</color>
+    <color name="widget_accent">#DB3C67</color>
+    <color name="widget_progress_track">#F0E3E7</color>
 </resources>

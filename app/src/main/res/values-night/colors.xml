@@ -4,4 +4,11 @@
     <color name="health_window_background">#1E1E20</color>
     <!-- 深色模式启动页图标底色：同品牌色系略压暗，避免夜间刺眼 -->
     <color name="health_splash_icon_background">#B93259</color>
+    <!-- 深色模式桌面小组件配色 -->
+    <color name="widget_background">#2A2A2D</color>
+    <color name="widget_border">#3A3A3E</color>
+    <color name="widget_text_primary">#F2F2F4</color>
+    <color name="widget_text_secondary">#A0A0A6</color>
+    <color name="widget_accent">#F06D91</color>
+    <color name="widget_progress_track">#3E2F35</color>
 </resources>

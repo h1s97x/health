@@ -12,14 +12,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.zenkit.health.ui.HealthApp
 import com.zenkit.health.ui.HealthViewModel
+import com.zenkit.health.widget.HealthWidgetProvider
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as HealthApplication).container
+    private val openTodaySignal = mutableIntStateOf(0)
 
     private val viewModel: HealthViewModel by viewModels {
         HealthViewModel.factory(container)
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        handleOpenIntent(intent)
         setContent {
             HealthApp(
                 viewModel = viewModel,
@@ -71,7 +75,22 @@ class MainActivity : ComponentActivity() {
                 onOpenSystemSettings = ::openAppSettings,
                 onExportBackup = ::requestExportBackup,
                 onImportBackup = ::requestImportBackup,
+                openTodaySignal = openTodaySignal.intValue,
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenIntent(intent)
+    }
+
+    /** 小组件点击携带 EXTRA_OPEN_TODAY 时切回今日页（无论应用停在哪个 Tab）。 */
+    private fun handleOpenIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(HealthWidgetProvider.EXTRA_OPEN_TODAY, false) == true) {
+            openTodaySignal.intValue++
+            intent.removeExtra(HealthWidgetProvider.EXTRA_OPEN_TODAY)
         }
     }
 

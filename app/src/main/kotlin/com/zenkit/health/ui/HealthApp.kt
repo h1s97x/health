@@ -65,6 +65,7 @@ import com.zenkit.health.ui.screen.StatsScreen
 import com.zenkit.health.ui.theme.HealthDesign
 import com.zenkit.health.ui.theme.HealthPillShape
 import com.zenkit.health.ui.theme.HealthTheme
+import com.zenkit.health.widget.HealthWidgetProvider
 import kotlinx.coroutines.delay
 
 enum class HealthTab(val titleRes: Int, val glyph: HealthGlyph) {
@@ -82,6 +83,7 @@ fun HealthApp(
     onOpenSystemSettings: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
+    openTodaySignal: Int = 0,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
@@ -100,6 +102,7 @@ fun HealthApp(
             onOpenSystemSettings = onOpenSystemSettings,
             onExportBackup = onExportBackup,
             onImportBackup = onImportBackup,
+            openTodaySignal = openTodaySignal,
         )
     }
 }
@@ -113,6 +116,7 @@ private fun HealthContent(
     onOpenSystemSettings: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
+    openTodaySignal: Int,
 ) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedTab = HealthTab.entries[selectedIndex]
@@ -136,6 +140,17 @@ private fun HealthContent(
             delay(30_000L)
             viewModel.refreshToday()
         }
+    }
+
+    // 小组件点击打开今日页：每次请求递增信号，切换回今日 Tab。
+    LaunchedEffect(openTodaySignal) {
+        if (openTodaySignal > 0) selectedIndex = HealthTab.TODAY.ordinal
+    }
+
+    // 步数或每日目标变化时刷新桌面小组件（没有放置小组件时静默忽略）。
+    val appContext = context.applicationContext
+    LaunchedEffect(state.days, state.settings.targetSteps) {
+        if (state.loaded) HealthWidgetProvider.requestUpdate(appContext)
     }
 
     // 一次性提示 -> 底部 Snackbar（位于悬浮导航上方）。
