@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-31
+
 ### Added
 
 - Weekly catch-up suggestion on the Stats week card: `StepStatistics.compareWeeks` now also returns `remainingSteps`, `remainingDays` (including today, Monday = 7 … Sunday = 1) and `requiredDailySteps` (ceiling of remaining steps divided by remaining days, overflow-safe), and `WeekCompareCard` shows either the remaining steps / days / required daily steps or a goal-reached message; covered by unit tests for weekday boundaries, rounding, reached goals and extreme targets.
