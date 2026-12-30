@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Weekly catch-up suggestion on the Stats week card: `StepStatistics.compareWeeks` now also returns `remainingSteps`, `remainingDays` (including today, Monday = 7 … Sunday = 1) and `requiredDailySteps` (ceiling of remaining steps divided by remaining days, overflow-safe), and `WeekCompareCard` shows either the remaining steps / days / required daily steps or a goal-reached message; covered by unit tests for weekday boundaries, rounding, reached goals and extreme targets.
+- Achievement badges on the Stats screen: `StepStatistics.achievements` aggregates stored records into six `AchievementProgress` milestones (first goal reached, 3-day streak, 7-day streak, 10,000 steps in one day, 100,000 total steps, 30 tracked days) with capped progress, displayed in a new「成就徽章」card with unlocked count and per-badge progress; covered by unit tests for unlock thresholds, future-record filtering, target changes, empty input and extreme values.
+- Smart daily target recommendation in Settings: `StepStatistics.recommendTarget` averages steps over tracked days in the last 14 days (at least 3 tracked days required), rounds to the nearest 500 steps and clamps to 1,000–100,000; `SettingsScreen` shows the sample days / average and a one-tap「采用推荐目标」button calling the existing target save path when the recommendation differs from the current target; covered by unit tests for the 14-day window, rounding boundaries, insufficient / duplicate days and clamping.
+
 ## [0.0.2] - 2026-12-31
 
 ### Added
