@@ -8,6 +8,8 @@ The format is based on Keep a Changelog.
 
 ### Added
 
+- Home screen step widget (`widget/HealthWidgetProvider` + `WidgetFormatter` and `res/layout/widget_health_steps.xml`): shows today's steps, completion percentage and a goal progress bar (or 「今日目标已达成」 once reached), styled with dedicated light / dark widget colors; tapping opens `MainActivity` on the Today tab through an `openTodaySignal` passed from the widget intent. Refreshes via `updatePeriodMillis` (30 minutes) and whenever today's steps or the daily target change in-app (`HealthWidgetProvider.requestUpdate`), with no extra dependency or permission; `WidgetFormatter` percent / progress clamping is covered by unit tests.
+- Daily goal insights on the Stats screen: `StepStatistics.insights` aggregates stored records into `GoalInsights` (current streak — counted from yesterday when today is not yet reached — best streak, on-target days, tracked days and rounded goal rate) and a new「达标洞察」card renders 当前连续 / 最长连续 / 达标率 with a progress bar and summary. Out-of-range future records are ignored and the target is clamped to at least 1; covered by new unit tests.
 - Device / emulator acceptance checklist in `docs/manual-verification.md` covering real step sensor and permission flows, sensor-less fallback, light / dark visuals, reduce-motion and large-font accessibility, splash screen, backup pickers and process recreation.
 - BMI reference on the Settings body-metrics card (Chinese adult categories: underweight < 18.5, normal 18.5–23.9, overweight 24.0–27.9, obese ≥ 28.0), computed by `HealthMetrics.bmi` / `bmiCategory` with range-clamped inputs and covered by unit tests.
 - Weekly comparison card on the Stats screen when the Week range is selected: current week vs previous week totals, delta percentage (green when up, red when down, muted when flat or no previous data) and progress against the weekly goal (daily target × 7), backed by `StepStatistics.compareWeeks` with unit tests.
@@ -20,6 +22,8 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 
+- Cross-day baseline reset no longer over-credits multi-day reboot steps: when the day changes and the cumulative `TYPE_STEP_COUNTER` reading is lower than the persisted anchor (typically a reboot while the app was closed), the tracker now treats the reading only as the new day's baseline (delta 0, `REBOOT_RESET`) instead of dumping the entire raw value — which may span several days since boot — into the new day. Same-day reboot still credits `raw` to today; updated and added tracker unit tests cover consecutive-day and multi-day gaps.
+- Step increments are no longer lost or duplicated when persistence is interrupted: `HealthViewModel` now persists the anchor only after `StepRepository.addSteps` succeeds, inside `withContext(NonCancellable)`, and `SharedPreferencesKeyValueStore.putString` uses synchronous `commit()` so the anchor is on disk before the coroutine completes. A failed write keeps the old anchor so the next session recovers the delta once; baseline-only updates (first reading, day change, same-day reboot) are still saved immediately. Covered by a new ViewModel unit test.
 - Backup import no longer leaves a half-applied state: settings are replaced only after `RoomStepRepository.replaceAll` succeeds, and a failed write keeps existing settings and days untouched while reporting the invalid-backup message; export / import buttons stay disabled until the initial load finishes.
 - Backup decoding now tolerates a leading UTF-8 BOM and rejects negative epoch day values or rows with extra fields as a whole.
 - History no longer lists future-dated records (for example those introduced by an imported backup), matching the statistics calculation.
@@ -33,6 +37,7 @@ The format is based on Keep a Changelog.
 
 ### Changed
 
+- Settings backup description now mentions that the step baseline (`计步基线`) is included in the exported / restored backup, matching the v2 backup format.
 - Code-only interface refresh following the ZenKit v2 (ColorOS-style) visual standard, with no change to feature scope:
   - Semantic palettes for light / dark: neutral gray background `#E3E4E6` with pure white cards and dark `#1E1E20` with `#2A2A2D` cards, layered surface tints, hairline borders instead of shadows, plus accent / warning / danger / placeholder tokens; cold-start window background aligned through `values/colors.xml` and `values-night/colors.xml` (the separate night theme override in `values-night/themes.xml` is no longer needed).
   - Shape and type scale: pill, 24dp card, 28dp large, 20dp row, 16dp small and 10dp tile radii; 30sp–11sp typography hierarchy with tabular numerals for step counts and metrics.
