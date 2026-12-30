@@ -421,7 +421,7 @@ class HealthViewModelTest {
     }
 
     @Test
-    fun `exportBackup emits header settings and every stored day`() {
+    fun `exportBackup emits header settings anchor and every stored day`() {
         repository = FakeStepRepository(
             listOf(
                 DailySteps(epochDay = day - 1, steps = 3_000, updatedAt = 10L),
@@ -429,22 +429,44 @@ class HealthViewModelTest {
             ),
         )
         store.settings = HealthSettings(targetSteps = 8_000, heightCm = 175, weightKg = 70)
+        store.anchor = SensorAnchor(lastRawSteps = 7_000L, epochDay = day - 1)
         val viewModel = createViewModel()
 
         val text = viewModel.exportBackup()
         val lines = text.trim().lines()
         assertEquals("ZENKIT-HEALTH-BACKUP", lines[0])
-        assertEquals("VERSION=1", lines[1])
+        assertEquals("VERSION=2", lines[1])
         assertEquals("SETTINGS=2|8000|175|70|SYSTEM|METRIC", lines[2])
-        assertEquals("DAY=${day - 1},3000,10", lines[3])
-        assertEquals("DAY=$day,5000,20", lines[4])
-        assertEquals(5, lines.size)
+        assertEquals("ANCHOR=1|${day - 1}|7000", lines[3])
+        assertEquals("DAY=${day - 1},3000,10", lines[4])
+        assertEquals("DAY=$day,5000,20", lines[5])
+        assertEquals(6, lines.size)
     }
 
     @Test
-    fun `importBackup replaces settings and days and reports success`() {
+    fun `exportBackup omits anchor line when no baseline exists`() {
+        repository = FakeStepRepository(
+            listOf(DailySteps(epochDay = day, steps = 5_000, updatedAt = 20L)),
+        )
+        val viewModel = createViewModel()
+
+        val lines = viewModel.exportBackup().trim().lines()
+        assertEquals(
+            listOf(
+                "ZENKIT-HEALTH-BACKUP",
+                "VERSION=2",
+                "SETTINGS=2|8000|170|65|SYSTEM|METRIC",
+                "DAY=$day,5000,20",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `importBackup replaces settings days and anchor and reports success`() {
         repository = FakeStepRepository(listOf(DailySteps(epochDay = day - 5, steps = 100, updatedAt = 1L)))
         val viewModel = createViewModel()
+        val anchor = SensorAnchor(lastRawSteps = 12_000L, epochDay = day)
         val backup = HealthBackupCodec.encode(
             HealthSettings(
                 targetSteps = 10_000,
@@ -457,6 +479,7 @@ class HealthViewModelTest {
                 DailySteps(epochDay = day - 1, steps = 4_000, updatedAt = 50L),
                 DailySteps(epochDay = day, steps = 7_000, updatedAt = 60L),
             ),
+            anchor,
         )
 
         assertTrue(viewModel.importBackup(backup))
@@ -466,10 +489,38 @@ class HealthViewModelTest {
         assertEquals(ThemeMode.DARK, state.settings.themeMode)
         assertEquals(10_000, store.settings.targetSteps)
         assertEquals(1, store.settingsWrites)
+        assertEquals(anchor, store.anchor)
+        assertEquals(1, store.anchorWrites)
         assertEquals(1, repository.replaceCalls)
         assertEquals(listOf(day - 1, day), state.days.map { it.epochDay })
         assertEquals(7_000, state.todaySteps)
         assertEquals(HealthMessage.BACKUP_IMPORTED, state.message)
+
+        // 导入的基线立即生效：同日后续读数按差值累加到恢复后的今日步数。
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(12_030f)
+        assertEquals(Triple(day, 30, now), repository.addCalls.single())
+        assertEquals(7_030, viewModel.uiState.value.todaySteps)
+        assertEquals(SensorAnchor(lastRawSteps = 12_030L, epochDay = day), store.anchor)
+    }
+
+    @Test
+    fun `legacy backup without anchor keeps current baseline on import`() {
+        repository = FakeStepRepository(listOf(DailySteps(epochDay = day, steps = 2_000, updatedAt = 1L)))
+        val currentAnchor = SensorAnchor(lastRawSteps = 2_000L, epochDay = day)
+        store.anchor = currentAnchor
+        val viewModel = createViewModel()
+        val legacy = "ZENKIT-HEALTH-BACKUP\nVERSION=1\nSETTINGS=2|6000|175|70|SYSTEM|METRIC\nDAY=$day,4000,1"
+
+        assertTrue(viewModel.importBackup(legacy))
+        assertEquals(HealthMessage.BACKUP_IMPORTED, viewModel.uiState.value.message)
+        assertEquals(currentAnchor, store.anchor)
+        assertEquals(0, store.anchorWrites)
+
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(2_050f)
+        assertEquals(Triple(day, 50, now), repository.addCalls.single())
+        assertEquals(4_050, viewModel.uiState.value.todaySteps)
     }
 
     @Test
@@ -490,14 +541,17 @@ class HealthViewModelTest {
     }
 
     @Test
-    fun `failed backup replace keeps settings and days untouched and reports invalid`() {
+    fun `failed backup replace keeps settings days and anchor untouched and reports invalid`() {
         repository = FakeStepRepository(listOf(DailySteps(epochDay = day, steps = 2_000, updatedAt = 1L)))
         repository.failReplace = true
         store.settings = HealthSettings(targetSteps = 6_000, heightCm = 165, weightKg = 55)
+        val currentAnchor = SensorAnchor(lastRawSteps = 10L, epochDay = day)
+        store.anchor = currentAnchor
         val viewModel = createViewModel()
         val backup = HealthBackupCodec.encode(
             HealthSettings(targetSteps = 10_000, heightCm = 180, weightKg = 75, themeMode = ThemeMode.DARK),
             listOf(DailySteps(epochDay = day, steps = 9_000, updatedAt = 2L)),
+            SensorAnchor(lastRawSteps = 99_000L, epochDay = day),
         )
 
         assertTrue(viewModel.importBackup(backup))
@@ -506,10 +560,17 @@ class HealthViewModelTest {
         assertEquals(165, state.settings.heightCm)
         assertEquals(6_000, store.settings.targetSteps)
         assertEquals(0, store.settingsWrites)
+        assertEquals(currentAnchor, store.anchor)
+        assertEquals(0, store.anchorWrites)
         assertEquals(1, repository.replaceCalls)
         assertEquals(listOf(2_000), state.days.map { it.steps })
         assertEquals(2_000, state.todaySteps)
         assertEquals(HealthMessage.BACKUP_INVALID, state.message)
+
+        // 内存里的基线也未被替换：下一次读数仍从旧基线 10 继续累加。
+        viewModel.onAppForegrounded(hasPermission = true)
+        sensor.emit(15f)
+        assertEquals(Triple(day, 5, now), repository.addCalls.single())
     }
 
     @Test

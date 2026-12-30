@@ -133,10 +133,11 @@ class HealthViewModel(
         }
     }
 
-    /** 生成当前设置与全部每日步数的备份文本；纯内存拼接，不触碰文件系统。 */
-    fun exportBackup(): String = HealthBackupCodec.encode(_uiState.value.settings, _uiState.value.days)
+    /** 生成当前设置、计步基线与全部每日步数的备份文本；纯内存拼接，不触碰文件系统。 */
+    fun exportBackup(): String =
+        HealthBackupCodec.encode(_uiState.value.settings, _uiState.value.days, tracker.anchor)
 
-    /** 导入备份：解析成功则整体覆盖设置与每日步数并提示；任何一行不合法或写入失败都保持原数据不变。 */
+    /** 导入备份：解析成功则整体覆盖设置、每日步数与基线并提示；任何一行不合法或写入失败都保持原数据不变。 */
     fun importBackup(raw: String?): Boolean {
         val backup = HealthBackupCodec.decode(raw)
         if (backup == null) {
@@ -146,8 +147,14 @@ class HealthViewModel(
         viewModelScope.launch {
             val result = runCatching { repository.replaceAll(backup.days) }
             if (result.isSuccess) {
-                // 只在每日步数写成功后替换设置，避免写库失败时出现「步数未变、设置已变」的半套状态。
+                // 只在每日步数写成功后替换设置与基线，避免写库失败时出现「步数未变、设置已变」的半套状态。
                 updateSettings(backup.settings)
+                // 旧版备份没有基线行时保留当前基线，避免打断正在进行的同日计步。
+                backup.anchor?.let { anchor ->
+                    if (runCatching { store.saveAnchor(anchor) }.isSuccess) {
+                        tracker.restore(anchor)
+                    }
+                }
                 emitMessage(HealthMessage.BACKUP_IMPORTED)
             } else {
                 emitMessage(HealthMessage.BACKUP_INVALID)
