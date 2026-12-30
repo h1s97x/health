@@ -60,14 +60,29 @@ class StepCounterTrackerTest {
     }
 
     @Test
-    fun `day change with lower raw value treats reading as steps since reboot`() {
+    fun `day change with lower raw value rebuilds baseline without crediting multi-day reboot steps`() {
         val tracker = StepCounterTracker()
         tracker.onRawValue(8_000f, day)
 
-        val result = tracker.onRawValue(40f, day + 1)!!
-        assertEquals(40, result.deltaSteps)
+        val result = tracker.onRawValue(4_000f, day + 1)!!
+        assertEquals(0, result.deltaSteps)
         assertEquals(SensorBaselineEvent.REBOOT_RESET, result.event)
-        assertEquals(SensorAnchor(40, day + 1), tracker.anchor)
+        assertEquals(SensorAnchor(4_000, day + 1), tracker.anchor)
+
+        val later = tracker.onRawValue(4_030f, day + 1)!!
+        assertEquals(30, later.deltaSteps)
+        assertNull(later.event)
+        assertEquals(SensorAnchor(4_030, day + 1), tracker.anchor)
+    }
+
+    @Test
+    fun `multi-day gap with reboot since last reading never dumps all raw steps into today`() {
+        val tracker = StepCounterTracker(SensorAnchor(lastRawSteps = 12_000, epochDay = day))
+
+        val result = tracker.onRawValue(5_000f, day + 3)!!
+        assertEquals(0, result.deltaSteps)
+        assertEquals(SensorBaselineEvent.REBOOT_RESET, result.event)
+        assertEquals(SensorAnchor(5_000, day + 3), tracker.anchor)
     }
 
     @Test

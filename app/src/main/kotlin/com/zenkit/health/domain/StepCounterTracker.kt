@@ -59,8 +59,10 @@ class StepCounterTracker(initialAnchor: SensorAnchor? = null) {
 
         val result = when {
             epochDay > previous.epochDay && raw < previous.lastRawSteps -> {
-                // 跨天且累计值变小：设备重启过，当前值即今天开机后的步数。
-                StepCounterResult(raw.toDelta(), SensorAnchor(raw, epochDay), SensorBaselineEvent.REBOOT_RESET)
+                // 跨天且累计值变小：只确定发生了重启，无法确认重启是在零点之前还是之后，
+                // raw 可能包含重启后跨越多天的步数，全部记到新一天会造成重复 / 夸大计数；
+                // 因此仅把当前值作为新一天基线（与正常跨天一致，不补记步数）。
+                StepCounterResult(0, SensorAnchor(raw, epochDay), SensorBaselineEvent.REBOOT_RESET)
             }
 
             epochDay > previous.epochDay -> {
