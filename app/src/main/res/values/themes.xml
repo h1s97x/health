@@ -3,4 +3,12 @@
     <style name="Theme.ZenKitHealth" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/health_window_background</item>
     </style>
+
+    <!-- 启动页主题：由 androidx.core:core-splashscreen 统一处理 Android 12+ 系统启动页与低版本兼容 -->
+    <style name="Theme.ZenKitHealth.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/health_window_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/health_splash_icon_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.ZenKitHealth</item>
+    </style>
 </resources>

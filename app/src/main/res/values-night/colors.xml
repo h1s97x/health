@@ -2,4 +2,6 @@
 <resources>
     <!-- 深色模式下的冷启动窗口底色，与深色主题背景 #1E1E20 一致 -->
     <color name="health_window_background">#1E1E20</color>
+    <!-- 深色模式启动页图标底色：同品牌色系略压暗，避免夜间刺眼 -->
+    <color name="health_splash_icon_background">#B93259</color>
 </resources>
