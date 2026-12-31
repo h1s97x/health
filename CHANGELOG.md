@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.6] - 2027-01-01
+
 ### Added
 
 - Configurable home screen step widget: each widget can follow the app's daily target or override it with a validated 1,000–100,000 step target without changing app settings, choose a background (`跟随系统` / `浅色` / `深色`) and a font size (`小` / `标准` / `大`). `WidgetConfig` / `WidgetConfigCodec` / `WidgetConfigStore` persist the configuration per widget ID under `health_widget_prefs` (corrupt records fall back to defaults, `onDeleted` removes the record), and the new `WidgetConfigActivity` + `WidgetConfigScreen` launch from `android:configure` (also reconfigurable via long-press on launchers supporting `widgetFeatures="reconfigurable"`), save, refresh only that widget and return `RESULT_OK`; cancelling keeps the existing/default configuration.
