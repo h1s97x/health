@@ -6,7 +6,7 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
-## [0.0.6] - 2027-01-01
+## [0.0.4] - 2027-01-01
 
 ### Added
 
