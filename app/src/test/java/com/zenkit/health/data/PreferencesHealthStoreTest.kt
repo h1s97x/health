@@ -56,6 +56,10 @@ class InMemoryKeyValueStore : KeyValueStore {
         values[key] = value
     }
 
+    override fun remove(key: String) {
+        values.remove(key)
+    }
+
     @Test
     fun `imperial settings persist with the v2 record format`() {
         val keyValues = InMemoryKeyValueStore()

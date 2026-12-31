@@ -30,7 +30,19 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面步数小组件：显示今日步数与目标进度，点击打开今日页 -->
+        <!-- 小组件配置页：添加或长按重新配置时设置目标、背景与字号 -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_config_title"
+            android:theme="@style/Theme.ZenKitHealth">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- 桌面步数小组件：显示今日步数、进度与距离热量摘要，点击打开今日页 -->
         <receiver
             android:name=".widget.HealthWidgetProvider"
             android:exported="true"

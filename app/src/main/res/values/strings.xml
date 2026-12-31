@@ -75,14 +75,33 @@
 
     <!-- 桌面小组件 -->
     <string name="widget_label">今日步数</string>
-    <string name="widget_description">在主屏幕显示今日步数与每日目标进度，点击打开今日页</string>
+    <string name="widget_description">在主屏幕显示今日步数、目标进度与距离热量摘要，支持自定义目标和外观，点击打开今日页</string>
     <string name="widget_title">今日步数</string>
     <string name="widget_steps_placeholder">0</string>
     <string name="widget_percent_placeholder">0%</string>
     <string name="widget_goal_placeholder">目标 8,000 步</string>
+    <string name="widget_metrics_placeholder">0.00 公里 · 0 千卡</string>
     <string name="widget_percent">%1$d%%</string>
     <string name="widget_goal">目标 %1$s 步</string>
     <string name="widget_goal_reached">今日目标已达成</string>
+    <string name="widget_metrics">%1$s %2$s · %3$d 千卡</string>
+    <string name="widget_config_title">小组件设置</string>
+    <string name="widget_config_subtitle">今日步数 · 只影响当前添加的这一个桌面小组件</string>
+    <string name="widget_config_goal_section">每日目标</string>
+    <string name="widget_config_goal_desc">可以跟随应用每日目标，也可以只为这个小组件单独设置目标；单独设置不会修改应用内的每日目标。</string>
+    <string name="widget_config_goal_follow">跟随应用</string>
+    <string name="widget_config_goal_field_label">自定义目标（步）</string>
+    <string name="widget_config_goal_placeholder">留空则跟随应用目标：%1$s 步</string>
+    <string name="widget_config_goal_error">请输入 1,000–100,000 之间的整数，或留空跟随应用</string>
+    <string name="widget_config_appearance_section">外观</string>
+    <string name="widget_config_background">背景</string>
+    <string name="widget_config_font_size">字号</string>
+    <string name="widget_config_font_small">小</string>
+    <string name="widget_config_font_standard">标准</string>
+    <string name="widget_config_font_large">大</string>
+    <string name="widget_config_tip">步数变化、目标修改或身体数据 / 单位制变更后小组件会自动刷新；点击小组件打开应用今日页。</string>
+    <string name="widget_config_save">保存并应用</string>
+    <string name="widget_config_cancel">取消</string>
 
     <!-- 统计页 -->
     <string name="stats_title">统计</string>

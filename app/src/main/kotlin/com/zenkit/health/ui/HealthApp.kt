@@ -147,9 +147,9 @@ private fun HealthContent(
         if (openTodaySignal > 0) selectedIndex = HealthTab.TODAY.ordinal
     }
 
-    // 步数或每日目标变化时刷新桌面小组件（没有放置小组件时静默忽略）。
+    // 步数或设置（目标、身高体重、单位制等）变化时刷新桌面小组件（没有放置小组件时静默忽略）。
     val appContext = context.applicationContext
-    LaunchedEffect(state.days, state.settings.targetSteps) {
+    LaunchedEffect(state.days, state.settings) {
         if (state.loaded) HealthWidgetProvider.requestUpdate(appContext)
     }
 

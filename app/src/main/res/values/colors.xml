@@ -11,4 +11,17 @@
     <color name="widget_text_secondary">#6B6B70</color>
     <color name="widget_accent">#DB3C67</color>
     <color name="widget_progress_track">#F0E3E7</color>
+    <!-- 小组件固定浅色 / 深色外观（不随系统深浅色变化，供单独设置背景时使用） -->
+    <color name="widget_light_background">#FFFFFF</color>
+    <color name="widget_light_border">#E2E3E5</color>
+    <color name="widget_light_text_primary">#1C1C1E</color>
+    <color name="widget_light_text_secondary">#6B6B70</color>
+    <color name="widget_light_accent">#DB3C67</color>
+    <color name="widget_light_progress_track">#F0E3E7</color>
+    <color name="widget_dark_background">#2A2A2D</color>
+    <color name="widget_dark_border">#3A3A3E</color>
+    <color name="widget_dark_text_primary">#F2F2F4</color>
+    <color name="widget_dark_text_secondary">#A0A0A6</color>
+    <color name="widget_dark_accent">#F06D91</color>
+    <color name="widget_dark_progress_track">#3E2F35</color>
 </resources>

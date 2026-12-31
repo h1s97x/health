@@ -9,6 +9,7 @@ import com.zenkit.health.domain.SensorAnchor
 interface KeyValueStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String)
+    fun remove(key: String)
 }
 
 class SharedPreferencesKeyValueStore(
@@ -20,6 +21,10 @@ class SharedPreferencesKeyValueStore(
         // 同步提交：计步基线每次增量后都要落盘，apply 异步写入在进程被杀时可能丢失，
         // 下次启动会按过期基线重复累加同一段步数；偏好文件很小，同步写入开销可接受。
         prefs.edit().putString(key, value).commit()
+    }
+
+    override fun remove(key: String) {
+        prefs.edit().remove(key).commit()
     }
 }
 
