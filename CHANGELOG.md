@@ -6,6 +6,11 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Configurable home screen step widget: each widget can follow the app's daily target or override it with a validated 1,000–100,000 step target without changing app settings, choose a background (`跟随系统` / `浅色` / `深色`) and a font size (`小` / `标准` / `大`). `WidgetConfig` / `WidgetConfigCodec` / `WidgetConfigStore` persist the configuration per widget ID under `health_widget_prefs` (corrupt records fall back to defaults, `onDeleted` removes the record), and the new `WidgetConfigActivity` + `WidgetConfigScreen` launch from `android:configure` (also reconfigurable via long-press on launchers supporting `widgetFeatures="reconfigurable"`), save, refresh only that widget and return `RESULT_OK`; cancelling keeps the existing/default configuration.
+- Widget distance / calorie summary and appearance resources: `WidgetFormatter.summary` reuses `HealthMetrics` / `HealthUnits` to format the current day's estimated distance (metric km or imperial miles) and calories using the app's height, weight and unit settings; `HealthWidgetProvider` renders per-widget configuration with dedicated system / fixed-light / fixed-dark widget layouts (updated 3×2 default sizing and resizable bounds) and applies font sizes via `RemoteViews`; `HealthApp` now refreshes widgets whenever any setting changes (target, body metrics, unit system), in addition to step changes and the 30-minute system period. `KeyValueStore` gained `remove` for per-widget cleanup, and 11 new unit tests cover config codec / store / target resolution / font presets / metric and imperial summaries.
+
 ## [0.0.3] - 2026-12-31
 
 ### Added
