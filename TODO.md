@@ -78,6 +78,13 @@
 - 备份基线（见验收清单第 6 节）：真机产生基线后导出备份，确认包含 `VERSION=2` 与 `ANCHOR=1|epochDay|lastRawSteps`；同设备同日导入后继续走动按基线差值累计；无基线的 v1 旧备份导入保留当前基线；有条件时验证换机 / 重启后的基线表现并记录。
 - 每日目标达成通知（见验收清单第 8 节）：Android 13+ 授权计步后弹通知权限请求，允许 / 拒绝两条路径都不影响计步；前台走动跨过目标收到一次「今日目标已达成」通知（含当前步数与目标步数），点击打开今日页；同日继续走动不重复；调高目标后再次跨过新目标再提醒一次；系统设置中可见并单独关闭「每日步数目标」通知渠道；Android 13 以下直接收通知不弹权限框。同时确认统计页周 / 月汇总与柱状图在真机真实数据下正常（原有功能，见第 3 节）。
 
+## 工程化与 CI
+
+- [x] CNB 流水线补齐：`main.push` 的 `build-and-test` 与新增的 `main.pull_request` 的 `pull-request-check` 均运行 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:ktlintCheck`、`:app:koverXmlReportDebug`、`:app:koverVerifyDebug`；PR 作业不引用密钥、不同步 GitHub，`sync-to-github` 仍只在 `main.push` 执行。
+- [x] Kover 行覆盖率门槛：`app/build.gradle.kts` 为 debug 变体配置 `minBound(13)`（基线 17.53%，695 / 3965 行，留约 4.5 个百分点余量），`:app:koverVerifyDebug` 纳入 CI。
+- [x] README 新增「CI 与覆盖率」章节，`docs/ENGINEERING.md` 同步 CI 命令、覆盖率门槛与基线数据。
+- [ ] 在 CNB 服务端实际触发验证：下一次推送 `main` 的 `build-and-test`（含 Kover 报告与门槛）与 `sync-to-github`，以及向 `main` 提 PR 时的 `pull-request-check`（确认不引用密钥、不同步 GitHub，且 Docker 镜像内能正常解析并运行 Kover 0.9.11 与覆盖率门槛）。
+
 ## 后续可做
 
 - 前台服务 / 健康数据接入（Health Connect）以支持后台计步与系统级步数同步（需要真机、运行时权限与新增依赖，无法纯代码完成）
